@@ -1202,6 +1202,15 @@ def media_belongs_to_room(file_name, room_id):
 def render_admin_page():
     """رندر سمت‌سرور پنل مدیریت اتاق‌ها"""
     rooms = list_rooms()
+    icon_shield = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>'
+    icon_logout = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>'
+    icon_plus = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'
+    icon_trash = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>'
+    icon_info = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+    icon_room = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+    icon_key = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>'
+    icon_copy = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'
+
     rows_html = ""
     for r in rooms:
         name = html.escape(r.get('name') or '')
@@ -1212,61 +1221,100 @@ def render_admin_page():
         del_btn = '' if is_default else (
             '<form method="POST" action="/delete_room" onsubmit="return confirm(\'این اتاق و همهٔ پیام‌هایش حذف شود؟\')" style="margin:0">'
             '<input type="hidden" name="room_id" value="' + rid + '">'
-            '<button class="del-btn" type="submit">حذف اتاق</button></form>'
+            '<button class="del-btn" type="submit">' + icon_trash + '<span>حذف اتاق</span></button></form>'
         )
         badge = '<span class="badge">اتاق اصلی</span>' if is_default else ''
         rows_html += (
             '<div class="room-card">'
-            '<div class="room-top"><div class="room-name">' + (name or 'بدون نام') + ' ' + badge + '</div>' + del_btn + '</div>'
+            '<div class="room-top"><div class="room-name">' + icon_room + '<span>' + (name or 'بدون نام') + '</span>' + badge + '</div>' + del_btn + '</div>'
             '<div class="creds">'
-            '<div class="cred"><span>رمز ادمین (شما):</span><code>' + ap + '</code></div>'
-            '<div class="cred"><span>رمز دوست شما:</span><code>' + gp + '</code></div>'
+            '<div class="cred"><span class="cred-label">' + icon_key + 'رمز ادمین (شما):</span><code>' + ap + '</code><button type="button" class="copy-btn" onclick="copyCode(this)" title="کپی رمز" aria-label="کپی رمز ادمین">' + icon_copy + '</button></div>'
+            '<div class="cred"><span class="cred-label">' + icon_key + 'رمز دوست شما:</span><code>' + gp + '</code><button type="button" class="copy-btn" onclick="copyCode(this)" title="کپی رمز" aria-label="کپی رمز دوست">' + icon_copy + '</button></div>'
             '</div></div>'
         )
     if not rooms:
-        rows_html = '<p class="empty">هنوز اتاقی ساخته نشده.</p>'
+        rows_html = '<div class="empty">هنوز اتاقی ساخته نشده است.</div>'
 
     return (
         '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">'
-        '<title>پنل مدیریت</title><style>' + FONT_FACE_CSS +
-        ':root{--bg:#f5f6f8;--surface:#fff;--accent:#10a37f;--accent-strong:#0c8268;--text:#0f1a24;--muted:#6a7682;--hairline:#e9ecef;--danger:#e5484d}'
+        '<title>پنل مدیریت | این‌چت</title><style>' + FONT_FACE_CSS +
+        ':root{--bg-layout:#f5f5f5;--bg-container:#ffffff;--bg-fill:rgba(0,0,0,0.04);--bg-fill-hover:rgba(0,0,0,0.06);--primary:#1677ff;--primary-hover:#4096ff;--primary-active:#0958d9;--primary-bg:#e6f4ff;--primary-border:#91caff;--text:rgba(0,0,0,0.88);--text-sec:rgba(0,0,0,0.65);--text-muted:rgba(0,0,0,0.45);--border:#d9d9d9;--border-sec:#f0f0f0;--danger:#ff4d4f;--danger-bg:#fff2f0;--danger-border:#ffccc7;--shadow:0 1px 2px 0 rgba(0,0,0,0.03),0 1px 6px -1px rgba(0,0,0,0.02),0 2px 4px 0 rgba(0,0,0,0.02)}'
+        '[data-theme="dark"]{--bg-layout:#0a0c10;--bg-container:#141414;--bg-fill:rgba(255,255,255,0.06);--bg-fill-hover:rgba(255,255,255,0.10);--primary:#1668dc;--primary-hover:#3c89e8;--primary-active:#1554ad;--primary-bg:rgba(22,119,255,0.15);--primary-border:#15395b;--text:rgba(255,255,255,0.88);--text-sec:rgba(255,255,255,0.65);--text-muted:rgba(255,255,255,0.45);--border:#424242;--border-sec:#303030;--danger:#dc4446;--danger-bg:rgba(220,68,70,0.14);--danger-border:#58181c;--shadow:0 1px 2px 0 rgba(0,0,0,0.2)}'
         '*{box-sizing:border-box;font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif}'
-        'body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh}'
-        '.wrap{max-width:680px;margin:0 auto;padding:24px 16px}'
-        '.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}'
-        '.head h1{font-size:20px;font-weight:700;margin:0}'
-        '.head a{color:var(--muted);text-decoration:none;font-size:13px;background:var(--surface);border:1px solid var(--hairline);padding:8px 14px;border-radius:12px}'
-        '.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:18px;padding:20px;margin-bottom:18px}'
-        '.panel h2{font-size:15px;margin:0 0 14px;font-weight:700}'
-        'label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}'
-        'input{width:100%;padding:12px 14px;border:1px solid var(--hairline);border-radius:12px;font-size:15px;background:var(--bg);color:var(--text);outline:none}'
-        'input:focus{border-color:var(--accent);background:var(--surface)}'
-        'button.primary{width:100%;margin-top:16px;background:var(--accent);color:#fff;border:none;padding:13px;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer}'
-        'button.primary:hover{background:var(--accent-strong)}'
-        '.room-card{border:1px solid var(--hairline);border-radius:14px;padding:14px;margin-bottom:12px}'
-        '.room-top{display:flex;justify-content:space-between;align-items:center;gap:10px}'
-        '.room-name{font-weight:700;font-size:15px}'
-        '.badge{font-size:11px;background:#e7f5f0;color:var(--accent-strong);padding:2px 8px;border-radius:8px;font-weight:500}'
-        '.creds{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px}'
-        '.cred{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}'
-        '.cred code{background:var(--bg);border:1px solid var(--hairline);padding:3px 10px;border-radius:8px;color:var(--text);font-size:14px;font-family:monospace}'
-        '.del-btn{background:transparent;border:1px solid var(--danger);color:var(--danger);padding:7px 12px;border-radius:10px;font-size:12px;cursor:pointer}'
-        '.del-btn:hover{background:var(--danger);color:#fff}'
-        '.empty{color:var(--muted);font-size:14px;text-align:center;padding:16px}'
-        '.hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}'
-        '</style></head><body><div class="wrap">'
-        '<div class="head"><h1>🏠 پنل مدیریت اتاق‌ها</h1><a href="/logout">خروج</a></div>'
-        '<div class="panel"><h2>ساخت اتاق گفت‌وگوی جدید</h2>'
+        'body{margin:0;background:var(--bg-layout);color:var(--text);-webkit-font-smoothing:antialiased;min-height:100vh;transition:background .2s,color .2s}'
+        '.wrap{max-width:720px;margin:0 auto;padding:24px 16px 40px}'
+        '.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}'
+        '.head-brand{display:flex;align-items:center;gap:12px}'
+        '.brand-mark{width:40px;height:40px;border-radius:10px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}'
+        '.head h1{font-size:19px;font-weight:700;margin:0;line-height:1.3}'
+        '.head-sub{font-size:12.5px;color:var(--text-muted);margin-top:2px}'
+        '.head-actions{display:flex;align-items:center;gap:8px}'
+        '.icon-btn{width:38px;height:38px;border-radius:8px;border:1px solid var(--border);background:var(--bg-container);color:var(--text-sec);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s}'
+        '.icon-btn:hover{border-color:var(--primary);color:var(--primary)}'
+        '.logout-link{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg-container);color:var(--text-sec);text-decoration:none;font-size:13.5px;font-weight:500;transition:all .2s;cursor:pointer}'
+        '.logout-link:hover{border-color:var(--danger);color:var(--danger);background:var(--danger-bg)}'
+        '.panel{background:var(--bg-container);border:1px solid var(--border-sec);border-radius:12px;padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow)}'
+        '.panel-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--border-sec)}'
+        '.panel h2{font-size:15.5px;margin:0;font-weight:700;color:var(--text)}'
+        '.field{margin-bottom:14px}'
+        'label{display:block;font-size:13px;font-weight:500;color:var(--text-sec);margin-bottom:6px}'
+        'input{width:100%;height:42px;padding:0 12px;border:1px solid var(--border);border-radius:8px;font-size:14.5px;background:var(--bg-container);color:var(--text);outline:none;transition:border-color .2s,box-shadow .2s}'
+        'input:hover{border-color:var(--primary-hover)}'
+        'input:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(22,119,255,0.18)}'
+        '.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}'
+        '@media(max-width:560px){.grid-2{grid-template-columns:1fr}}'
+        'button.primary{width:100%;height:42px;margin-top:4px;background:var(--primary);color:#fff;border:none;border-radius:8px;font-weight:600;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,box-shadow .2s}'
+        'button.primary:hover{background:var(--primary-hover)}'
+        'button.primary:active{background:var(--primary-active)}'
+        'button:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}'
+        '.alert-info{display:flex;align-items:flex-start;gap:10px;margin-top:14px;padding:10px 14px;border-radius:8px;background:var(--primary-bg);border:1px solid var(--primary-border);color:var(--text-sec);font-size:12.5px;line-height:1.75}'
+        '.alert-info svg{color:var(--primary);flex-shrink:0;margin-top:3px}'
+        '.room-card{border:1px solid var(--border-sec);background:var(--bg-fill);border-radius:10px;padding:14px 16px;margin-bottom:10px;transition:border-color .2s}'
+        '.room-card:last-child{margin-bottom:0}'
+        '.room-card:hover{border-color:var(--border)}'
+        '.room-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}'
+        '.room-name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14.5px;color:var(--text)}'
+        '.room-name svg{color:var(--primary);flex-shrink:0}'
+        '.badge{font-size:11.5px;background:var(--primary-bg);color:var(--primary);border:1px solid var(--primary-border);padding:1px 8px;border-radius:6px;font-weight:500}'
+        '.creds{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px}'
+        '.cred{font-size:13px;color:var(--text-sec);display:inline-flex;align-items:center;gap:6px;background:var(--bg-container);border:1px solid var(--border-sec);padding:5px 8px 5px 6px;border-radius:8px}'
+        '.cred-label{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--text-muted)}'
+        '.cred code{color:var(--text);font-size:13.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;direction:ltr;padding:0 4px}'
+        '.copy-btn{width:26px;height:26px;border:none;background:transparent;color:var(--text-muted);border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:all .15s}'
+        '.copy-btn:hover{background:var(--bg-fill-hover);color:var(--primary)}'
+        '.del-btn{display:inline-flex;align-items:center;gap:5px;background:transparent;border:1px solid var(--danger-border);color:var(--danger);padding:5px 11px;border-radius:6px;font-size:12.5px;font-weight:500;cursor:pointer;transition:all .2s}'
+        '.del-btn:hover{background:var(--danger);border-color:var(--danger);color:#fff}'
+        '.empty{color:var(--text-muted);font-size:14px;text-align:center;padding:24px 12px}'
+        '</style>'
+        '<script>const t=localStorage.getItem("theme")||"light";if(t==="dark")document.documentElement.setAttribute("data-theme","dark");</script>'
+        '</head><body><main class="wrap">'
+        '<header class="head">'
+        '<div class="head-brand"><div class="brand-mark">' + icon_shield + '</div><div><h1>پنل مدیریت اتاق‌ها</h1><div class="head-sub">مدیریت اتاق‌های رمزنگاری‌شدهٔ این‌چت</div></div></div>'
+        '<div class="head-actions">'
+        '<button type="button" class="icon-btn" id="adm-theme-btn" onclick="toggleAdminTheme()" title="تغییر تم" aria-label="تغییر تم"></button>'
+        '<a class="logout-link" href="/logout">' + icon_logout + '<span>خروج</span></a>'
+        '</div></header>'
+        '<section class="panel"><div class="panel-head"><h2>ساخت اتاق گفت‌وگوی جدید</h2></div>'
         '<form method="POST" action="/create_room">'
-        '<label>نام اتاق</label><input name="name" maxlength="60" placeholder="مثلاً: گفت‌وگو با علی" required>'
-        '<label>رمز ورود شما (ادمین)</label><input name="admin_pass" maxlength="64" placeholder="رمز خودتان" required>'
-        '<label>رمز ورود دوست شما</label><input name="guest_pass" maxlength="64" placeholder="رمزی که به دوستتان می‌دهید" required>'
-        '<button class="primary" type="submit">ساخت اتاق</button>'
-        '<div class="hint">پس از ساخت، رمز دوستتان را به او بدهید تا از همان صفحهٔ ورود وارد شود. کلید رمزنگاری گفت‌وگو (که در شروع چت وارد می‌شود) را هم باید جداگانه با او هماهنگ کنید.</div>'
-        '</form></div>'
-        '<div class="panel"><h2>اتاق‌های موجود</h2>' + rows_html + '</div>'
-        '</div></body></html>'
+        '<div class="field"><label for="room-name">نام اتاق</label><input id="room-name" name="name" maxlength="60" placeholder="مثلاً: گفت‌وگو با علی" required></div>'
+        '<div class="grid-2">'
+        '<div class="field"><label for="admin-pass">رمز ورود شما (ادمین)</label><input id="admin-pass" name="admin_pass" maxlength="64" placeholder="رمز خودتان" required></div>'
+        '<div class="field"><label for="guest-pass">رمز ورود دوست شما</label><input id="guest-pass" name="guest_pass" maxlength="64" placeholder="رمزی که به دوستتان می‌دهید" required></div>'
+        '</div>'
+        '<button class="primary" type="submit">' + icon_plus + '<span>ساخت اتاق</span></button>'
+        '<div class="alert-info">' + icon_info + '<span>پس از ساخت، رمز دوستتان را به او بدهید تا از همان صفحهٔ ورود وارد شود. کلید رمزنگاری گفت‌وگو را نیز باید جداگانه با او هماهنگ کنید.</span></div>'
+        '</form></section>'
+        '<section class="panel"><div class="panel-head"><h2>اتاق‌های موجود</h2></div>' + rows_html + '</section>'
+        '</main>'
+        '<script>'
+        'const SUN=\'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>\';'
+        'const MOON=\'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>\';'
+        'function syncAdminTheme(){const d=document.documentElement.getAttribute("data-theme")==="dark";const b=document.getElementById("adm-theme-btn");if(b)b.innerHTML=d?SUN:MOON;}'
+        'function toggleAdminTheme(){const d=document.documentElement.getAttribute("data-theme")==="dark";const n=d?"light":"dark";document.documentElement.setAttribute("data-theme",n);localStorage.setItem("theme",n);syncAdminTheme();}'
+        'function copyCode(btn){const code=btn.previousElementSibling;if(!code)return;navigator.clipboard&&navigator.clipboard.writeText(code.textContent);btn.style.color="var(--primary)";setTimeout(()=>{btn.style.color="";},1200);}'
+        'syncAdminTheme();'
+        '</script></body></html>'
     )
 
 
@@ -1315,143 +1363,212 @@ LOGIN_PAGE = """
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
-    <meta name="theme-color" content="#eceff1">
-    <title>ورود</title>
+    <meta name="theme-color" content="#f5f5f5">
+    <title>ورود | این‌چت</title>
     <link id="app-favicon" rel="icon" type="image/png">
 <style>
     /*__VAZIR__*/
     * { box-sizing: border-box; font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; }
 
     :root {
-        --bg-color: #f5f6f8;
-        --card-bg: #ffffff;
-        --text-color: #0f1a24;
-        --input-border: #e6e9ec;
-        --button-bg: #10a37f;
-        --button-hover: #0c8268;
+        --bg-layout: #f5f5f5;
+        --bg-container: #ffffff;
+        --bg-fill: rgba(0, 0, 0, 0.04);
+        --primary: #1677ff;
+        --primary-hover: #4096ff;
+        --primary-active: #0958d9;
+        --primary-bg: #e6f4ff;
+        --text-primary: rgba(0, 0, 0, 0.88);
+        --text-secondary: rgba(0, 0, 0, 0.65);
+        --text-tertiary: rgba(0, 0, 0, 0.45);
+        --border: #d9d9d9;
+        --border-secondary: #f0f0f0;
+        --shadow-card: 0 6px 16px 0 rgba(0, 0, 0, 0.06), 0 3px 6px -4px rgba(0, 0, 0, 0.08), 0 9px 28px 8px rgba(0, 0, 0, 0.04);
     }
 
     [data-theme="dark"] {
-        --bg-color: #0d1317;
-        --card-bg: #1b262c;
-        --text-color: #e7ecef;
-        --input-border: #243139;
-        --button-bg: #2dd4bf;
-        --button-hover: #14b8a6;
+        --bg-layout: #0a0c10;
+        --bg-container: #141414;
+        --bg-fill: rgba(255, 255, 255, 0.06);
+        --primary: #1668dc;
+        --primary-hover: #3c89e8;
+        --primary-active: #1554ad;
+        --primary-bg: rgba(22, 119, 255, 0.16);
+        --text-primary: rgba(255, 255, 255, 0.88);
+        --text-secondary: rgba(255, 255, 255, 0.65);
+        --text-tertiary: rgba(255, 255, 255, 0.45);
+        --border: #424242;
+        --border-secondary: #303030;
+        --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
 
     body {
         font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
-        background: var(--bg-color);
+        background: var(--bg-layout);
+        color: var(--text-primary);
         display: flex;
         justify-content: center;
         align-items: center;
         min-height: 100vh;
         min-height: 100dvh;
-        height: 100%;
         margin: 0;
-        padding: 16px;
-        transition: background 0.3s;
+        padding: 20px;
+        transition: background 0.25s, color 0.25s;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }
 
     .card {
-        background: var(--card-bg);
-        padding: 40px;
-        border-radius: 24px;
+        background: var(--bg-container);
+        padding: 36px 32px 32px;
+        border-radius: 14px;
         text-align: center;
         width: 100%;
-        max-width: 340px;
-        border: 1px solid var(--input-border);
-        box-shadow: 0 16px 40px rgba(15,26,36,0.10);
-        transition: background 0.3s;
+        max-width: 380px;
+        border: 1px solid var(--border-secondary);
+        box-shadow: var(--shadow-card);
+        transition: background 0.25s, border-color 0.25s;
     }
 
-    h2 { color: var(--text-color); margin-bottom: 20px; font-weight: 700; letter-spacing: -0.01em; transition: color 0.3s; }
-
-    input {
-        width: 100%;
-        padding: 15px;
-        margin: 15px 0;
-        border-radius: 14px;
-        border: 1px solid var(--input-border);
-        text-align: center;
-        outline: none;
-        font-size: 16px;
-        background: var(--bg-color);
-        color: var(--text-color);
-        transition: all 0.2s;
+    .brand-icon {
+        width: 52px;
+        height: 52px;
+        border-radius: 12px;
+        background: var(--primary-bg);
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 16px;
     }
-    input:focus { border-color: var(--button-bg); background: var(--card-bg); }
 
-    button {
-        width: 100%;
-        background: var(--button-bg);
-        color: white;
-        border: none;
-        padding: 15px;
-        border-radius: 14px;
-        cursor: pointer;
+    h1 {
+        color: var(--text-primary);
+        margin: 0 0 6px;
+        font-size: 21px;
         font-weight: 700;
-        font-size: 16px;
-        transition: 0.2s;
+        letter-spacing: -0.01em;
     }
 
-    button:hover { background: var(--button-hover); }
-    button:active { opacity: 0.9; }
+    .subtitle {
+        color: var(--text-tertiary);
+        font-size: 13.5px;
+        margin: 0 0 24px;
+        line-height: 1.6;
+    }
+
+    .field-label {
+        display: block;
+        text-align: right;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        margin-bottom: 6px;
+    }
+
+    .input-affix {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: var(--bg-container);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0 12px;
+        height: 44px;
+        margin-bottom: 18px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .input-affix:hover { border-color: var(--primary-hover); }
+    .input-affix:focus-within {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.18);
+    }
+
+    .input-prefix {
+        color: var(--text-tertiary);
+        display: flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .input-affix input {
+        flex: 1;
+        min-width: 0;
+        border: none;
+        background: transparent;
+        outline: none;
+        font-size: 15px;
+        color: var(--text-primary);
+        height: 100%;
+    }
+
+    .input-affix input::placeholder { color: var(--text-tertiary); }
+
+    .eye-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-tertiary);
+        cursor: pointer;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        transition: color 0.15s, background 0.15s;
+    }
+
+    .eye-btn:hover { color: var(--text-primary); background: var(--bg-fill); }
+
+    .submit-btn {
+        width: 100%;
+        height: 44px;
+        background: var(--primary);
+        color: #ffffff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 15px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: background 0.2s, transform 0.1s;
+    }
+
+    .submit-btn:hover { background: var(--primary-hover); }
+    .submit-btn:active { background: var(--primary-active); transform: scale(0.99); }
+    button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
     .theme-toggle {
         position: fixed;
         top: 16px;
-        right: 16px;
-        left: auto;
-        background: var(--card-bg);
-        border: 1px solid var(--input-border);
-        border-radius: 50%;
+        left: 16px;
+        background: var(--bg-container);
+        color: var(--text-secondary);
+        border: 1px solid var(--border);
+        border-radius: 8px;
         width: 44px;
         height: 44px;
         cursor: pointer;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 20px;
-        transition: all 0.3s;
+        transition: border-color 0.2s, color 0.2s, background 0.2s;
         z-index: 10;
+        padding: 0;
         -webkit-tap-highlight-color: transparent;
     }
-    .theme-toggle:hover { opacity: 0.9; }
-    .theme-toggle:active { transform: scale(0.95); }
+    .theme-toggle:hover { border-color: var(--primary); color: var(--primary); }
 
-    /* موبایل ویو */
     @media (max-width: 480px) {
-        body { padding: 12px; align-items: center; }
-        .card {
-            padding: 28px 24px;
-            border-radius: 20px;
-            max-width: none;
-        }
-        h2 { font-size: 1.25rem; margin-bottom: 16px; }
-        input, button {
-            padding: 14px;
-            margin: 12px 0;
-            font-size: 16px;
-            min-height: 48px;
-        }
-        .theme-toggle {
-            top: 12px;
-            right: 12px;
-            width: 40px;
-            height: 40px;
-            font-size: 18px;
-        }
+        body { padding: 14px; }
+        .card { padding: 28px 20px 24px; border-radius: 12px; }
+        .theme-toggle { top: 12px; left: 12px; }
     }
-
-    @media (max-width: 360px) {
-        .card { padding: 20px 16px; border-radius: 16px; }
-        h2 { font-size: 1.1rem; }
-    }
-
 </style>
 <script>
     const theme = localStorage.getItem('theme') || 'light';
@@ -1461,15 +1578,34 @@ LOGIN_PAGE = """
 </script>
 </head>
 <body>
-    <div class="theme-toggle" onclick="toggleTheme()">🌙</div>
-    <div class="card">
-        <h2>ورود به این‌چت</h2>
+    <button type="button" class="theme-toggle" id="login-theme-btn" onclick="toggleTheme()" title="تغییر تم" aria-label="تغییر تم"></button>
+    <main class="card">
+        <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </div>
+        <h1>ورود به این‌چت</h1>
+        <p class="subtitle">برای ورود به گفت‌وگوی خصوصی، رمز عبور خود را وارد کنید</p>
         <form method="POST" action="/login">
-            <input type="password" name="p" placeholder="رمز عبور" required>
-            <button type="submit">ورود امن</button>
+            <label class="field-label" for="login-pass">رمز عبور</label>
+            <div class="input-affix">
+                <span class="input-prefix" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+                <input id="login-pass" type="password" name="p" placeholder="رمز عبور اتاق" autocomplete="current-password" required>
+                <button type="button" class="eye-btn" id="toggle-pass-btn" onclick="togglePassVisibility()" title="نمایش رمز" aria-label="نمایش یا مخفی کردن رمز عبور"></button>
+            </div>
+            <button class="submit-btn" type="submit">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                <span>ورود امن</span>
+            </button>
         </form>
-    </div>
+    </main>
     <script>
+        const ICON_SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+        const ICON_MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+        const ICON_EYE = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const ICON_EYE_OFF = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
         function setLoginFavicon() {
             const canvas = document.createElement('canvas');
             canvas.width = 64;
@@ -1477,11 +1613,7 @@ LOGIN_PAGE = """
             const ctx = canvas.getContext('2d');
             if (!ctx) return;
             const rounded = (x, y, w, h, r) => {
-                if (ctx.roundRect) {
-                    ctx.beginPath();
-                    ctx.roundRect(x, y, w, h, r);
-                    return;
-                }
+                if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); return; }
                 const radius = Math.min(r, w / 2, h / 2);
                 ctx.beginPath();
                 ctx.moveTo(x + radius, y);
@@ -1497,10 +1629,10 @@ LOGIN_PAGE = """
             };
 
             const grad = ctx.createLinearGradient(0, 0, 64, 64);
-            grad.addColorStop(0, '#00a884');
-            grad.addColorStop(1, '#005c4b');
+            grad.addColorStop(0, '#1677ff');
+            grad.addColorStop(1, '#0958d9');
             ctx.fillStyle = grad;
-            rounded(4, 4, 56, 56, 18);
+            rounded(4, 4, 56, 56, 16);
             ctx.fill();
 
             ctx.fillStyle = '#ffffff';
@@ -1514,7 +1646,7 @@ LOGIN_PAGE = """
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = '#00a884';
+            ctx.fillStyle = '#1677ff';
             [22, 32, 42].forEach((x) => {
                 ctx.beginPath();
                 ctx.arc(x, 31, 2.8, 0, Math.PI * 2);
@@ -1529,18 +1661,32 @@ LOGIN_PAGE = """
             if (!favicon.parentNode) document.head.appendChild(favicon);
         }
 
+        function syncThemeIcon() {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const btn = document.getElementById('login-theme-btn');
+            if (btn) btn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
+        }
+
         function toggleTheme() {
             const currentTheme = document.documentElement.getAttribute('data-theme');
             const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', newTheme);
             localStorage.setItem('theme', newTheme);
-            document.querySelector('.theme-toggle').textContent = newTheme === 'dark' ? '☀️' : '🌙';
+            syncThemeIcon();
         }
-        
-        // Set initial icon
+
+        function togglePassVisibility() {
+            const inp = document.getElementById('login-pass');
+            const btn = document.getElementById('toggle-pass-btn');
+            if (!inp || !btn) return;
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            btn.innerHTML = show ? ICON_EYE_OFF : ICON_EYE;
+        }
+
         setLoginFavicon();
-        const currentTheme = document.documentElement.getAttribute('data-theme');
-        document.querySelector('.theme-toggle').textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+        syncThemeIcon();
+        document.getElementById('toggle-pass-btn').innerHTML = ICON_EYE;
     </script>
 </body>
 </html>
@@ -1558,113 +1704,288 @@ CHAT_PAGE = r"""
     <style>
         /*__VAZIR__*/
         :root {
-            --bg-color: #f5f6f8;
+            --bg-color: #f5f5f5;
             --header-bg: #ffffff;
-            --header-text: #0f1a24;
+            --header-text: rgba(0, 0, 0, 0.88);
             --surface: #ffffff;
             --card-bg: #ffffff;
-            --accent: #10a37f;
-            --accent-strong: #0c8268;
-            --hairline: #e9ecef;
-            --sent-msg-bg: #d6f0e8;
+            --accent: #1677ff;
+            --accent-hover: #4096ff;
+            --accent-strong: #0958d9;
+            --accent-soft: #e6f4ff;
+            --accent-border: #91caff;
+            --hairline: #f0f0f0;
+            --border-color: #d9d9d9;
+            --fill-secondary: rgba(0, 0, 0, 0.04);
+            --fill-tertiary: rgba(0, 0, 0, 0.06);
+            --sent-msg-bg: #e6f4ff;
+            --sent-msg-border: #bae0ff;
             --received-msg-bg: #ffffff;
-            --input-bg: #eef1f4;
+            --input-bg: #ffffff;
             --input-container-bg: #ffffff;
-            --reply-preview-bg: #eef1f4;
-            --input-border: #e6e9ec;
-            --text-color: #0f1a24;
-            --secondary-text: #6a7682;
-            --msg-actions-color: #0c8268;
+            --reply-preview-bg: #ffffff;
+            --input-border: #d9d9d9;
+            --text-color: rgba(0, 0, 0, 0.88);
+            --secondary-text: rgba(0, 0, 0, 0.55);
+            --tertiary-text: rgba(0, 0, 0, 0.42);
+            --msg-actions-color: #0958d9;
             --reaction-bg: #ffffff;
-            --highlight-bg: #ffe8a3;
-            --reply-area-bg: rgba(16,163,127,0.07);
-            --reply-border: #10a37f;
-            --icon-fill: #6a7682;
-            --send-icon-fill: #10a37f;
+            --highlight-bg: #fff1b8;
+            --reply-area-bg: rgba(22, 119, 255, 0.07);
+            --reply-border: #1677ff;
+            --icon-fill: rgba(0, 0, 0, 0.62);
+            --send-icon-fill: #1677ff;
+            --success: #52c41a;
+            --warning: #faad14;
+            --warning-bg: #fffbe6;
+            --danger: #ff4d4f;
+            --danger-bg: #fff2f0;
+            --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.03), 0 1px 6px -1px rgba(0, 0, 0, 0.02);
+            --shadow-md: 0 6px 16px 0 rgba(0, 0, 0, 0.08), 0 3px 6px -4px rgba(0, 0, 0, 0.12), 0 9px 28px 8px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 12px 32px 4px rgba(0, 0, 0, 0.10), 0 8px 20px rgba(0, 0, 0, 0.08);
+            --ease-ant: cubic-bezier(0.215, 0.61, 0.355, 1);
         }
 
         [data-theme="dark"] {
-            --bg-color: #0d1317;
-            --header-bg: #141d23;
-            --header-text: #e7ecef;
-            --surface: #1b262c;
-            --card-bg: #1b262c;
-            --accent: #2dd4bf;
-            --accent-strong: #14b8a6;
-            --hairline: #243139;
-            --sent-msg-bg: #114b44;
-            --received-msg-bg: #1d282e;
-            --input-bg: #222e35;
-            --input-container-bg: #141d23;
-            --reply-preview-bg: #1d282e;
-            --input-border: #243139;
-            --text-color: #e7ecef;
-            --secondary-text: #93a1ab;
-            --msg-actions-color: #2dd4bf;
-            --reaction-bg: #243139;
-            --highlight-bg: #4a5f3f;
-            --reply-area-bg: rgba(45,212,191,0.10);
-            --reply-border: #2dd4bf;
-            --icon-fill: #93a1ab;
-            --send-icon-fill: #2dd4bf;
+            --bg-color: #0a0c10;
+            --header-bg: #141414;
+            --header-text: rgba(255, 255, 255, 0.88);
+            --surface: #141414;
+            --card-bg: #1f1f1f;
+            --accent: #1668dc;
+            --accent-hover: #3c89e8;
+            --accent-strong: #1554ad;
+            --accent-soft: rgba(22, 119, 255, 0.16);
+            --accent-border: #15395b;
+            --hairline: #2a2a2a;
+            --border-color: #424242;
+            --fill-secondary: rgba(255, 255, 255, 0.06);
+            --fill-tertiary: rgba(255, 255, 255, 0.10);
+            --sent-msg-bg: #112545;
+            --sent-msg-border: #15395b;
+            --received-msg-bg: #1f1f1f;
+            --input-bg: #1f1f1f;
+            --input-container-bg: #141414;
+            --reply-preview-bg: #1f1f1f;
+            --input-border: #3a3a3a;
+            --text-color: rgba(255, 255, 255, 0.88);
+            --secondary-text: rgba(255, 255, 255, 0.60);
+            --tertiary-text: rgba(255, 255, 255, 0.42);
+            --msg-actions-color: #69b1ff;
+            --reaction-bg: #262626;
+            --highlight-bg: #4a3f18;
+            --reply-area-bg: rgba(22, 119, 255, 0.14);
+            --reply-border: #3c89e8;
+            --icon-fill: rgba(255, 255, 255, 0.68);
+            --send-icon-fill: #3c89e8;
+            --success: #49aa19;
+            --warning: #d89614;
+            --warning-bg: rgba(216, 150, 20, 0.14);
+            --danger: #dc4446;
+            --danger-bg: rgba(220, 68, 70, 0.14);
+            --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+            --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.42), 0 3px 6px -4px rgba(0, 0, 0, 0.5);
+            --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.6);
         }
 
         * { box-sizing: border-box; font-family: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif; }
+        button, a, summary, select, label[for] { cursor: pointer; }
+        button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
 
         body {
             background: var(--bg-color);
+            color: var(--text-color);
             margin: 0;
             height: var(--app-height, 100dvh);
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            transition: background 0.3s;
+            transition: background 0.25s var(--ease-ant), color 0.25s var(--ease-ant);
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
         }
 
-        /* Header */
-        #header { background: var(--header-bg); color: var(--header-text); padding: 13px 20px; border-bottom: 1px solid var(--hairline); z-index: 10; display: flex; flex-direction: column; align-items: center; transition: background 0.3s, border-color 0.3s; position: relative; }
-        #header b { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
-        #status-bar { font-size: 12px; opacity: 0.85; margin-top: 3px; font-weight: 500; }
-        .theme-toggle {
-            position: absolute;
-            left: 16px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: var(--input-bg);
-            border: none;
-            border-radius: 50%;
+        /* Header - Ant Design Topbar */
+        #header {
+            background: var(--header-bg);
+            color: var(--header-text);
+            padding: 10px 18px;
+            min-height: 60px;
+            border-bottom: 1px solid var(--hairline);
+            box-shadow: var(--shadow-xs);
+            z-index: 20;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            transition: background 0.25s, border-color 0.25s;
+            position: relative;
+        }
+        .header-brand {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+        .room-avatar {
             width: 38px;
             height: 38px;
-            cursor: pointer;
+            border-radius: 10px;
+            background: var(--accent-soft);
+            color: var(--accent);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 18px;
-            transition: all 0.2s;
+            flex-shrink: 0;
         }
-        .theme-toggle:hover {
-            filter: brightness(0.95);
-            transform: translateY(-50%) scale(1.05);
+        .header-titles {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
         }
+        #header b {
+            font-size: 15.5px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.3;
+        }
+        #status-bar {
+            font-size: 12px;
+            color: var(--secondary-text);
+            margin-top: 1px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        #status-bar::before {
+            content: '';
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            flex-shrink: 0;
+        }
+        #header-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .hdr-icon-btn,
+        .theme-toggle,
+        .call-hdr-btn,
+        #menu-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            width: 38px;
+            height: 38px;
+            cursor: pointer;
+            color: var(--icon-fill);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            transition: background 0.18s var(--ease-ant), color 0.18s var(--ease-ant), border-color 0.18s var(--ease-ant);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .hdr-icon-btn:hover,
+        .theme-toggle:hover,
+        .call-hdr-btn:hover,
+        #menu-btn:hover {
+            background: var(--fill-secondary);
+            color: var(--text-color);
+        }
+        .hdr-icon-btn:active,
+        .theme-toggle:active,
+        .call-hdr-btn:active,
+        #menu-btn:active {
+            background: var(--fill-tertiary);
+        }
+        .call-hdr-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; }
+        .call-hdr-btn:hover { color: var(--accent); background: var(--accent-soft); }
+
+        #header-menu {
+            position: absolute;
+            top: 56px;
+            left: 14px;
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 10px;
+            box-shadow: var(--shadow-md);
+            padding: 6px;
+            display: none;
+            flex-direction: column;
+            gap: 2px;
+            z-index: 1300;
+            min-width: 224px;
+            transform-origin: top left;
+        }
+        #header-menu.show { display: flex; animation: menuDrop 0.16s var(--ease-ant); }
+        @keyframes menuDrop {
+            from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        #header-menu button {
+            background: transparent;
+            border: none;
+            text-align: right;
+            padding: 9px 12px;
+            border-radius: 6px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--text-color);
+            cursor: pointer;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background 0.15s, color 0.15s;
+        }
+        #header-menu button svg { color: var(--secondary-text); flex-shrink: 0; }
+        #header-menu button:hover { background: var(--fill-secondary); }
+        #header-menu button:hover svg { color: var(--accent); }
+        #header-menu .menu-divider { height: 1px; background: var(--hairline); margin: 4px 6px; }
+        #header-menu .menu-danger { color: var(--danger); }
+        #header-menu .menu-danger svg { color: var(--danger); }
+        #header-menu .menu-danger:hover { background: var(--danger-bg); }
+        #header-menu .menu-danger:hover svg { color: var(--danger); }
 
         /* Chat Area */
-        #chat-box { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 6px; scroll-behavior: smooth; }
-        #chat-box::-webkit-scrollbar { width: 7px; }
-        #chat-box::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 8px; }
+        #chat-box {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px max(16px, calc((100% - 820px) / 2));
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            scroll-behavior: smooth;
+        }
+        #chat-box::-webkit-scrollbar { width: 6px; }
+        #chat-box::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 6px; }
         #chat-box::-webkit-scrollbar-thumb:hover { background: var(--secondary-text); }
 
         /* Message Bubbles */
         .msg {
-            max-width: 78%;
-            padding: 9px 13px;
-            border-radius: 18px;
+            max-width: 76%;
+            padding: 10px 14px 8px;
+            border-radius: 12px;
             font-size: 14.5px;
-            line-height: 1.55;
+            line-height: 1.6;
             position: relative;
-            box-shadow: 0 1px 2px rgba(15,26,36,0.06);
-            transition: background 0.25s, color 0.25s, box-shadow 0.2s;
+            box-shadow: var(--shadow-xs);
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
             word-wrap: break-word;
             overflow-wrap: break-word;
             word-break: break-word;
@@ -1673,234 +1994,340 @@ CHAT_PAGE = r"""
             -webkit-touch-callout: none;
             touch-action: manipulation;
         }
+        @media (max-width: 640px) {
+            .msg { max-width: 86%; }
+        }
 
         /* فقط موبایل: انتخاب متن پیام‌ها غیرفعال */
         @media (hover: none) and (pointer: coarse) {
-            .msg{
+            .msg {
                 user-select: none !important;
                 -webkit-user-select: none !important;
             }
         }
 
-        #copy-bubble{
+        #copy-bubble {
             position: fixed;
-            top: 50%;
+            top: 20px;
             left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0,0,0,0.78);
-            color: #fff;
-            padding: 10px 14px;
-            border-radius: 14px;
-            font-size: 13px;
+            transform: translateX(-50%);
+            background: var(--card-bg);
+            color: var(--text-color);
+            border: 1px solid var(--hairline);
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 500;
+            box-shadow: var(--shadow-md);
             z-index: 20000;
             display: none;
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
+            align-items: center;
+            gap: 8px;
         }
+        #copy-bubble svg { color: var(--success); flex-shrink: 0; }
 
-        .sent { background: var(--sent-msg-bg); color: var(--text-color); align-self: flex-start; border-top-left-radius: 6px; transition: background 0.3s, color 0.3s; }
-        .received { background: var(--received-msg-bg); color: var(--text-color); align-self: flex-end; border-top-right-radius: 6px; border: 1px solid var(--hairline); transition: background 0.3s, color 0.3s, border-color 0.3s; }
-        .pending-upload { opacity: 0.5; pointer-events: none; }
-        .pending-upload-status { font-size: 10px; color: var(--secondary-text); margin-top: 6px; }
+        .sent {
+            background: var(--sent-msg-bg);
+            color: var(--text-color);
+            align-self: flex-start;
+            border-top-right-radius: 4px;
+            border: 1px solid var(--sent-msg-border);
+        }
+        .received {
+            background: var(--received-msg-bg);
+            color: var(--text-color);
+            align-self: flex-end;
+            border-top-left-radius: 4px;
+            border: 1px solid var(--hairline);
+        }
+        .pending-upload { opacity: 0.55; pointer-events: none; }
+        .pending-upload-status { font-size: 11px; color: var(--secondary-text); margin-top: 6px; }
         .highlight { background: var(--highlight-bg) !important; }
 
         /* Reactions */
-        .reaction { position: absolute; bottom: -10px; left: 10px; background: var(--reaction-bg); border-radius: 10px; padding: 2px 4px; font-size: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.2); transition: background 0.3s; }
-        
+        .reaction {
+            position: absolute;
+            bottom: -11px;
+            left: 10px;
+            background: var(--reaction-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 10px;
+            padding: 1px 6px;
+            font-size: 12.5px;
+            box-shadow: var(--shadow-xs);
+            transition: background 0.2s;
+        }
+
         /* Reaction Menu */
         .reaction-menu {
             position: fixed;
-            background: var(--reaction-bg);
-            border-radius: 24px;
-            padding: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 28px;
+            padding: 6px 10px;
+            box-shadow: var(--shadow-md);
             display: none;
             z-index: 10000;
-            gap: 8px;
+            gap: 4px;
             flex-direction: row;
             align-items: center;
             justify-content: center;
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
             pointer-events: auto;
         }
-        .reaction-menu.show {
-            display: flex;
-        }
+        .reaction-menu.show { display: flex; }
         .reaction-emoji {
-            font-size: 28px;
+            font-size: 24px;
             cursor: pointer;
-            padding: 4px;
+            padding: 5px;
             border-radius: 50%;
-            transition: transform 0.2s, background 0.2s;
+            transition: transform 0.16s var(--ease-ant), background 0.16s;
             user-select: none;
             -webkit-user-select: none;
+            line-height: 1;
         }
         .reaction-emoji:hover {
-            transform: scale(1.2);
-            background: rgba(0,0,0,0.1);
-        }
-        [data-theme="dark"] .reaction-emoji:hover {
-            background: rgba(255,255,255,0.1);
+            transform: scale(1.22);
+            background: var(--fill-secondary);
         }
 
-        .reply-area { background: var(--reply-area-bg); padding: 6px; border-right: 4px solid var(--reply-border); font-size: 11.5px; margin-bottom: 6px; border-radius: 6px; cursor: pointer; color: var(--secondary-text); transition: all 0.3s; }
+        .reply-area {
+            background: var(--reply-area-bg);
+            padding: 6px 10px;
+            border-right: 3px solid var(--reply-border);
+            font-size: 12px;
+            margin-bottom: 6px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--secondary-text);
+            transition: background 0.2s;
+        }
+        .reply-area:hover { background: var(--accent-soft); }
 
-        .footer-info { display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: var(--secondary-text); margin-top: 4px; }
-        .seen-status { color: #53bdeb; font-weight: bold; margin-right: 4px; }
+        .footer-info {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            color: var(--tertiary-text);
+            margin-top: 5px;
+            font-variant-numeric: tabular-nums;
+        }
+        .seen-status {
+            color: var(--accent);
+            display: inline-flex;
+            align-items: center;
+        }
+        .sent-tick {
+            color: var(--tertiary-text);
+            display: inline-flex;
+            align-items: center;
+        }
+        .edited-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            color: var(--tertiary-text);
+            font-size: 10.5px;
+        }
 
-        .msg-actions { font-size: 10px; margin-top: 6px; display: flex; gap: 12px; color: var(--msg-actions-color); border-top: 1px solid rgba(0,0,0,0.05); padding-top: 4px; transition: color 0.3s, border-color 0.3s; }
-        [data-theme="dark"] .msg-actions { border-top-color: rgba(255,255,255,0.1); }
-        .msg-actions span { cursor: pointer; font-weight: 500; }
+        .msg-actions {
+            font-size: 11.5px;
+            margin-top: 6px;
+            display: flex;
+            gap: 12px;
+            color: var(--secondary-text);
+            border-top: 1px solid var(--hairline);
+            padding-top: 5px;
+            transition: color 0.2s, border-color 0.2s;
+        }
+        .msg-actions span {
+            cursor: pointer;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: color 0.15s, background 0.15s;
+        }
+        .msg-actions span:hover {
+            color: var(--accent);
+            background: var(--fill-secondary);
+        }
+        .msg-actions .del-action:hover {
+            color: var(--danger);
+            background: var(--danger-bg);
+        }
 
-        #typing-status { height: 20px; font-size: 12px; color: var(--secondary-text); padding: 0 25px; font-style: italic; transition: color 0.3s; }
+        #typing-status {
+            height: 22px;
+            font-size: 12px;
+            color: var(--secondary-text);
+            padding: 0 max(20px, calc((100% - 820px) / 2));
+            display: flex;
+            align-items: center;
+            transition: color 0.2s;
+        }
 
-        /* Input Area */
-        #input-container { background: var(--input-container-bg); padding: 10px 14px; display: flex; align-items: flex-end; gap: 8px; border-top: 1px solid var(--hairline); position: sticky; bottom: 0; z-index: 20; transition: background 0.3s, border-color 0.3s; }
+        /* Input Area - Ant Design Composer */
+        #input-container {
+            background: var(--input-container-bg);
+            padding: 10px max(14px, calc((100% - 820px) / 2));
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            border-top: 1px solid var(--hairline);
+            position: sticky;
+            bottom: 0;
+            z-index: 20;
+            transition: background 0.25s, border-color 0.25s;
+        }
 
         #composer-wrap {
             flex: 1;
             min-width: 0;
             background: var(--input-bg);
-            border: 1px solid transparent;
-            border-radius: 22px;
+            border: 1px solid var(--input-border);
+            border-radius: 10px;
             padding: 3px 12px;
-            transition: background 0.3s, color 0.3s, border-color 0.2s;
+            transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
         }
+        #composer-wrap:hover { border-color: var(--accent-hover); }
         #composer-wrap:focus-within {
             border-color: var(--accent);
-            background: var(--surface);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.16);
         }
 
         #msgInput {
             border: none;
-            padding: 7px 5px;
-            border-radius: 14px;
+            padding: 6px 2px;
+            border-radius: 6px;
             outline: none;
-            font-size: 16px;
+            font-size: 15px;
             max-height: 120px;
             min-height: 34px;
             overflow-y: auto;
             background: transparent;
             color: var(--text-color);
-            line-height: 21px;
-            transition: color 0.3s;
+            line-height: 22px;
             white-space: pre-wrap;
             word-break: break-word;
         }
         #msgInput:empty::before {
             content: attr(data-placeholder);
-            color: var(--secondary-text);
+            color: var(--tertiary-text);
             pointer-events: none;
         }
         #msgInput a { color: var(--accent); text-decoration: underline; }
         .spoiler-text,
         .composer-spoiler {
-            background: rgba(0,0,0,0.18);
+            background: var(--fill-tertiary);
             color: transparent;
-            border-radius: 6px;
+            border-radius: 4px;
             padding: 0 4px;
             cursor: pointer;
             transition: background 0.2s, color 0.2s;
         }
         .spoiler-text.revealed {
             color: inherit;
-            background: rgba(0,168,132,0.15);
+            background: var(--accent-soft);
         }
         .composer-spoiler {
             color: inherit;
-            background: rgba(0,168,132,0.18);
+            background: var(--accent-soft);
         }
+
         #composer-context-menu {
             position: fixed;
             display: none;
             z-index: 15000;
-            background: var(--reply-preview-bg);
-            border: 1px solid var(--input-border);
-            border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.22);
-            padding: 6px;
-            gap: 4px;
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 8px;
+            box-shadow: var(--shadow-md);
+            padding: 4px;
+            gap: 2px;
             align-items: center;
             direction: rtl;
         }
-        #composer-context-menu.show {
-            display: flex;
-        }
+        #composer-context-menu.show { display: flex; }
         .composer-menu-btn {
             border: none;
             background: transparent;
             color: var(--text-color);
             min-width: 34px;
             height: 34px;
-            border-radius: 10px;
-            padding: 0 10px;
+            border-radius: 6px;
+            padding: 0 9px;
             cursor: pointer;
             font-size: 13px;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            transition: background 0.2s, color 0.3s;
+            transition: background 0.15s, color 0.15s;
             white-space: nowrap;
         }
-        .composer-menu-btn:hover {
-            background: rgba(0,0,0,0.08);
-        }
-        [data-theme="dark"] .composer-menu-btn:hover {
-            background: rgba(255,255,255,0.1);
-        }
+        .composer-menu-btn:hover { background: var(--fill-secondary); color: var(--accent); }
 
-        .icon-btn { background: transparent; border: none; cursor: pointer; padding: 8px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
-        .icon-btn:hover { background: rgba(0,0,0,0.05); }
-        [data-theme="dark"] .icon-btn:hover { background: rgba(255,255,255,0.1); }
-        .icon-btn svg { fill: var(--icon-fill); width: 24px; height: 24px; transition: fill 0.3s; }
-        .send-btn svg { fill: var(--send-icon-fill); }
-        #video-note-btn {
+        .icon-btn {
             background: transparent;
-            border: none;
-            box-shadow: none;
+            border: 1px solid transparent;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--icon-fill);
+            flex-shrink: 0;
+            transition: background 0.18s, color 0.18s, border-color 0.18s;
         }
-        #video-note-btn::after {
-            content: none;
+        .icon-btn:hover { background: var(--fill-secondary); color: var(--text-color); }
+        .icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; transition: color 0.2s; }
+        .send-btn {
+            background: var(--accent);
+            color: #ffffff;
         }
-        #video-note-btn svg {
-            width: 24px;
-            height: 24px;
-            fill: var(--icon-fill);
-            filter: none;
-        }
+        .send-btn:hover { background: var(--accent-hover); color: #ffffff; }
+        .send-btn:active { background: var(--accent-strong); }
+        .send-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; }
+        #video-note-btn { background: transparent; border: 1px solid transparent; box-shadow: none; }
+        #video-note-btn::after { content: none; }
+        #video-note-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; }
 
-        /* Voice Player - مینیمال شبیه تلگرام */
+        /* Voice Player */
         .voice-player {
             display: flex;
             align-items: center;
             gap: 10px;
-            padding: 8px 12px;
-            background: var(--reply-area-bg, rgba(0,0,0,0.04));
-            border-radius: 12px;
-            min-width: 200px;
+            padding: 8px 10px;
+            background: var(--fill-secondary);
+            border-radius: 10px;
+            min-width: 210px;
             max-width: 280px;
         }
         .voice-play-btn {
             width: 36px;
             height: 36px;
             border-radius: 50%;
-            background: var(--send-icon-fill, #00a884);
+            background: var(--accent);
             border: none;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            transition: transform 0.2s, background 0.2s;
+            transition: transform 0.15s, background 0.15s;
         }
-        .voice-play-btn:hover { transform: scale(1.1); }
+        .voice-play-btn:hover { background: var(--accent-hover); transform: scale(1.05); }
         .voice-play-btn:active { transform: scale(0.95); }
-        .voice-play-btn svg { fill: white; width: 16px; height: 16px; }
+        .voice-play-btn svg { fill: #ffffff; width: 15px; height: 15px; }
         .voice-waveform {
             flex: 1;
-            height: 32px;
+            height: 30px;
             display: flex;
             align-items: center;
             gap: 2px;
@@ -1908,78 +2335,76 @@ CHAT_PAGE = r"""
         }
         .voice-bar {
             width: 3px;
-            background: var(--secondary-text, #54656f);
+            background: var(--border-color);
             border-radius: 2px;
-            transition: background 0.2s;
+            transition: background 0.18s;
         }
-        .voice-bar.played { background: var(--send-icon-fill, #00a884); }
+        .voice-bar.played { background: var(--accent); }
         .voice-info {
             display: flex;
             flex-direction: column;
             align-items: flex-end;
-            gap: 2px;
+            gap: 3px;
             min-width: 40px;
         }
-        .voice-time { font-size: 11px; color: var(--secondary-text, #54656f); font-variant-numeric: tabular-nums; }
+        .voice-time { font-size: 11px; color: var(--secondary-text); font-variant-numeric: tabular-nums; }
         .voice-speed {
-            font-size: 9px;
-            padding: 2px 5px;
-            background: var(--secondary-text, #54656f);
-            color: white;
-            border-radius: 8px;
+            font-size: 10px;
+            padding: 1px 6px;
+            background: var(--fill-tertiary);
+            color: var(--text-color);
+            border-radius: 4px;
             cursor: pointer;
             user-select: none;
-            transition: background 0.2s;
+            font-weight: 600;
+            transition: background 0.18s, color 0.18s;
         }
-        .voice-speed:hover { background: var(--send-icon-fill, #00a884); }
-        .voice-speed.active { background: var(--send-icon-fill, #00a884); }
+        .voice-speed:hover, .voice-speed.active { background: var(--accent); color: #ffffff; }
+
+        /* File Attachment Card */
         .file-card {
             display: flex;
             align-items: center;
             gap: 12px;
-            min-width: 220px;
+            min-width: 224px;
             max-width: 300px;
             padding: 10px 12px;
-            background: var(--reply-area-bg, rgba(0,0,0,0.04));
-            border-radius: 14px;
+            background: var(--fill-secondary);
+            border: 1px solid var(--hairline);
+            border-radius: 10px;
             cursor: pointer;
+            transition: border-color 0.18s, background 0.18s;
         }
+        .file-card:hover { border-color: var(--accent-border); background: var(--accent-soft); }
         .file-card-icon {
             width: 40px;
             height: 40px;
-            border-radius: 12px;
-            background: var(--send-icon-fill, #00a884);
-            color: #fff;
+            border-radius: 8px;
+            background: var(--accent);
+            color: #ffffff;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
             flex-shrink: 0;
         }
+        .file-card-icon svg { width: 20px; height: 20px; }
         .file-card-body {
             flex: 1;
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 3px;
         }
         .file-card-name {
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 600;
             color: var(--text-color);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .file-card-meta {
-            font-size: 11px;
-            color: var(--secondary-text, #54656f);
-        }
-        .file-card-action {
-            font-size: 11px;
-            color: var(--send-icon-fill, #00a884);
-            font-weight: 700;
-        }
+        .file-card-meta { font-size: 11.5px; color: var(--secondary-text); }
+        .file-card-action { font-size: 11.5px; color: var(--accent); font-weight: 600; }
 
         .video-note {
             width: 168px;
@@ -1988,151 +2413,281 @@ CHAT_PAGE = r"""
             overflow: hidden;
             position: relative;
             background: #000;
-            border: 2px solid rgba(255,255,255,0.18);
+            border: 2px solid var(--hairline);
             cursor: pointer;
         }
-        .video-note video {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
+        .video-note video { width: 100%; height: 100%; object-fit: cover; display: block; }
         .video-note-play {
             position: absolute;
             inset: 0;
             display: flex;
             align-items: center;
             justify-content: center;
-            background: rgba(0,0,0,0.25);
+            background: rgba(0, 0, 0, 0.28);
             pointer-events: none;
             transition: opacity 0.2s;
         }
         .video-note.playing .video-note-play { opacity: 0; }
-        .video-note-play svg { width: 34px; height: 34px; fill: white; }
+        .video-note-play svg { width: 34px; height: 34px; fill: #ffffff; }
 
-        /* Recording UI - روی موبایل با کیبورد باز بالای تکست‌باکس قرار می‌گیرد (--bubble-bottom) */
+        /* Recording UI */
         #recording-ui {
             display: none;
             position: fixed;
-            bottom: var(--bubble-bottom, 70px);
+            bottom: var(--bubble-bottom, 74px);
             left: 50%;
             transform: translateX(-50%);
-            background: var(--card-bg, white);
+            background: var(--card-bg);
             border: 1px solid var(--hairline);
-            padding: 16px 24px;
-            border-radius: 22px;
-            box-shadow: 0 12px 32px rgba(15,26,36,0.16);
+            padding: 12px 18px;
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
             z-index: 1100;
             align-items: center;
-            gap: 16px;
-            animation: slideUp 0.3s ease;
+            gap: 14px;
+            animation: slideUp 0.22s var(--ease-ant);
         }
         #recording-ui.show { display: flex; }
         @keyframes slideUp {
-            from { opacity: 0; transform: translateX(-50%) translateY(20px); }
+            from { opacity: 0; transform: translateX(-50%) translateY(12px); }
             to { opacity: 1; transform: translateX(-50%) translateY(0); }
         }
         .recording-indicator {
-            width: 12px;
-            height: 12px;
-            background: #f44336;
+            width: 10px;
+            height: 10px;
+            background: var(--danger);
             border-radius: 50%;
-            animation: pulse 1s infinite;
+            animation: pulse 1.1s infinite;
         }
         @keyframes pulse {
             0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(1.2); }
+            50% { opacity: 0.45; transform: scale(1.25); }
         }
-        .recording-time { font-size: 16px; font-weight: 500; color: var(--text-color); font-variant-numeric: tabular-nums; min-width: 50px; }
+        .recording-time { font-size: 15px; font-weight: 600; color: var(--text-color); font-variant-numeric: tabular-nums; min-width: 48px; }
         .recording-cancel {
-            padding: 8px 16px;
-            background: transparent;
-            border: 1px solid var(--secondary-text, #54656f);
-            border-radius: 20px;
-            color: var(--secondary-text, #54656f);
-            cursor: pointer;
-            font-size: 13px;
-            transition: all 0.2s;
-        }
-        .recording-cancel:hover { background: rgba(0,0,0,0.05); }
-        .recording-send {
-            padding: 8px 16px;
-            background: var(--send-icon-fill, #00a884);
-            border: none;
-            border-radius: 20px;
-            color: white;
+            padding: 7px 14px;
+            background: var(--surface);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-color);
             cursor: pointer;
             font-size: 13px;
             font-weight: 500;
-            transition: all 0.2s;
+            transition: all 0.18s;
         }
-        .recording-send:hover { background: var(--accent-strong); }
-        .mic-btn.recording svg { fill: #f44336 !important; }
+        .recording-cancel:hover { border-color: var(--danger); color: var(--danger); }
+        .recording-send {
+            padding: 7px 16px;
+            background: var(--accent);
+            border: none;
+            border-radius: 6px;
+            color: #ffffff;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: background 0.18s;
+        }
+        .recording-send:hover { background: var(--accent-hover); }
+        .mic-btn.recording { color: var(--danger); background: var(--danger-bg); }
+        .mic-btn.recording svg { stroke: var(--danger) !important; }
+
         #video-note-ui {
             display: none;
             position: fixed;
-            bottom: var(--bubble-bottom, 70px);
+            bottom: var(--bubble-bottom, 74px);
             left: 50%;
             transform: translateX(-50%);
-            background: var(--reply-preview-bg);
-            border: 1px solid var(--input-border);
-            border-radius: 20px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.28);
-            padding: 14px;
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 14px;
+            box-shadow: var(--shadow-lg);
+            padding: 14px 16px;
             z-index: 1200;
             align-items: center;
             gap: 12px;
         }
         #video-note-ui.show { display: flex; }
         #video-note-preview {
-            width: 120px;
-            height: 120px;
+            width: 112px;
+            height: 112px;
             border-radius: 50%;
             object-fit: cover;
             background: #000;
-            border: 2px solid rgba(0,0,0,0.12);
+            border: 2px solid var(--accent);
         }
 
-        #reply-preview { display: none; background: var(--reply-preview-bg); color: var(--text-color); padding: 10px 20px; border-top: 1px solid var(--input-border); justify-content: space-between; align-items: center; transition: background 0.3s, border-color 0.3s, color 0.3s; }
-        #edit-preview { display: none; background: var(--reply-preview-bg); color: var(--text-color); padding: 10px 20px; border-top: 1px solid var(--input-border); justify-content: space-between; align-items: center; transition: background 0.3s, border-color 0.3s, color 0.3s; border-top-color: #ff9800; }
+        /* Reply & Edit Banners */
+        #reply-preview, #edit-preview {
+            display: none;
+            background: var(--reply-preview-bg);
+            color: var(--text-color);
+            padding: 9px max(16px, calc((100% - 820px) / 2));
+            border-top: 1px solid var(--hairline);
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        #edit-preview { background: var(--warning-bg); border-top-color: var(--warning); }
+        .preview-body {
+            border-right: 3px solid var(--accent);
+            padding-right: 10px;
+            min-width: 0;
+            flex: 1;
+        }
+        #edit-preview .preview-body { border-right-color: var(--warning); }
+        .preview-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        #edit-preview .preview-title { color: var(--warning); }
+        .preview-text {
+            font-size: 13px;
+            color: var(--secondary-text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-top: 2px;
+        }
+        .banner-close-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: var(--secondary-text);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.15s, color 0.15s;
+        }
+        .banner-close-btn:hover { background: var(--fill-secondary); color: var(--text-color); }
 
-        #key-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:var(--bg-color, #f5f6f8); z-index:10000; display:flex; justify-content:center; align-items:center; transition: background 0.3s; }
+        /* Key Unlock Overlay */
+        #key-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-color);
+            z-index: 10000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            transition: background 0.25s;
+        }
+        #key-overlay-card {
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            padding: 34px 30px 28px;
+            border-radius: 14px;
+            width: 100%;
+            max-width: 370px;
+            text-align: center;
+            box-shadow: var(--shadow-lg);
+        }
+        .key-emblem {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 14px;
+        }
+        #key-overlay-title {
+            margin: 0 0 6px;
+            font-size: 19px;
+            font-weight: 700;
+            color: var(--text-color);
+        }
+        .key-sub {
+            font-size: 13px;
+            color: var(--secondary-text);
+            margin: 0 0 20px;
+            line-height: 1.65;
+        }
+        #kInp {
+            width: 100%;
+            height: 44px;
+            padding: 0 14px;
+            margin-bottom: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            color: var(--text-color);
+            text-align: center;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        #kInp:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.18);
+        }
+        .key-submit-btn {
+            width: 100%;
+            height: 44px;
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+        .key-submit-btn:hover { background: var(--accent-hover); }
 
+        /* Floating Controls */
         #new-msg-bubble {
             display: none;
             position: fixed;
-            bottom: var(--bubble-bottom, 85px);
+            bottom: var(--bubble-bottom, 84px);
             left: 50%;
             transform: translateX(-50%);
             background: var(--accent);
-            color: white;
-            padding: 8px 16px;
+            color: #ffffff;
+            padding: 7px 14px;
             border-radius: 20px;
             font-size: 13px;
-            box-shadow: 0 6px 18px rgba(16,163,127,0.35);
+            box-shadow: var(--shadow-md);
             cursor: pointer;
             z-index: 1000;
-            font-weight: 700;
-            animation: fadeIn 0.3s;
+            font-weight: 600;
+            align-items: center;
+            gap: 6px;
+            animation: fadeIn 0.22s var(--ease-ant);
         }
         #scroll-down-btn {
             display: none;
             position: fixed;
-            bottom: var(--bubble-bottom, 85px);
-            right: 20px;
-            background: var(--surface);
-            color: var(--accent);
+            bottom: var(--bubble-bottom, 84px);
+            left: 20px;
+            background: var(--card-bg);
+            color: var(--text-color);
             border: 1px solid var(--hairline);
             border-radius: 50%;
-            width: 42px;
-            height: 42px;
+            width: 40px;
+            height: 40px;
             cursor: pointer;
             z-index: 1000;
-            box-shadow: 0 6px 18px rgba(15,26,36,0.14);
-            font-size: 20px;
-            transition: opacity 0.3s, transform 0.3s;
+            box-shadow: var(--shadow-md);
+            transition: opacity 0.2s, transform 0.2s, color 0.18s, border-color 0.18s;
             opacity: 0;
-            transform: scale(0.8);
+            transform: scale(0.88);
+            padding: 0;
         }
         #scroll-down-btn.show {
             display: flex;
@@ -2142,84 +2697,264 @@ CHAT_PAGE = r"""
             transform: scale(1);
         }
         #scroll-down-btn:hover {
-            filter: brightness(0.97);
-            transform: scale(1.1);
+            color: var(--accent);
+            border-color: var(--accent-border);
+            transform: scale(1.06);
         }
         a { color: var(--accent); }
         @keyframes fadeIn {
-            from { opacity: 0; bottom: calc(var(--bubble-bottom, 85px) - 15px); }
-            to   { opacity: 1; bottom: var(--bubble-bottom, 85px); }
+            from { opacity: 0; bottom: calc(var(--bubble-bottom, 84px) - 10px); }
+            to   { opacity: 1; bottom: var(--bubble-bottom, 84px); }
         }
         @keyframes spin {
             from { transform: rotate(0deg); }
             to { transform: rotate(360deg); }
         }
-        .spinner-icon {
-            animation: spin 1s linear infinite;
-            display: inline-block;
-            width: 24px;
-            height: 24px;
+        .spinner-icon { animation: spin 1s linear infinite; display: inline-block; width: 22px; height: 22px; }
+
+        /* Pin Bar & Search Bar */
+        #pin-bar {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--hairline);
+            padding: 8px max(16px, calc((100% - 820px) / 2));
+            z-index: 12;
         }
+        #pin-bar.show { display: flex; }
+        #pin-bar-main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            cursor: pointer;
+            border-right: 3px solid var(--accent);
+            padding-right: 10px;
+        }
+        #pin-bar .pin-ico { color: var(--accent); display: inline-flex; align-items: center; flex-shrink: 0; }
+        #pin-bar-text {
+            flex: 1;
+            min-width: 0;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-color);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #pin-bar-list {
+            display: none;
+            background: var(--fill-secondary);
+            border: none;
+            border-radius: 6px;
+            width: 32px;
+            height: 32px;
+            cursor: pointer;
+            color: var(--text-color);
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+        #pin-bar-list:hover { background: var(--fill-tertiary); }
+        #pin-bar-unpin {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: var(--secondary-text);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s;
+        }
+        #pin-bar-unpin:hover { background: var(--fill-secondary); color: var(--text-color); }
 
-        /* --- منوی هدر، سنجاق، جست‌وجو، مودال‌ها (فیچرهای جدید) --- */
-        #header-actions{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:7px}
-        #menu-btn{background:var(--input-bg);border:none;border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:22px;color:var(--text-color);display:flex;align-items:center;justify-content:center;line-height:1;transition:all .2s}
-        #menu-btn:hover{filter:brightness(.95)}
-        #header-menu{position:absolute;top:58px;right:12px;background:var(--surface);border:1px solid var(--hairline);border-radius:14px;box-shadow:0 12px 32px rgba(15,26,36,.16);padding:6px;display:none;flex-direction:column;z-index:1300;min-width:215px}
-        #header-menu.show{display:flex}
-        #header-menu button{background:transparent;border:none;text-align:right;padding:11px 14px;border-radius:10px;font-size:14px;color:var(--text-color);cursor:pointer;font-family:inherit}
-        #header-menu button:hover{background:var(--input-bg)}
-        #header-menu .menu-danger{color:#e5484d}
+        #search-bar {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--hairline);
+            padding: 8px max(16px, calc((100% - 820px) / 2));
+            z-index: 13;
+        }
+        #search-bar.show { display: flex; }
+        #search-input {
+            flex: 1;
+            height: 36px;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            border-radius: 8px;
+            padding: 0 12px;
+            font-size: 14px;
+            color: var(--text-color);
+            outline: none;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        #search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.16); }
+        #search-count { font-size: 12px; color: var(--secondary-text); min-width: 40px; text-align: center; font-variant-numeric: tabular-nums; }
+        .search-nav {
+            background: var(--fill-secondary);
+            border: none;
+            border-radius: 6px;
+            width: 34px;
+            height: 34px;
+            cursor: pointer;
+            color: var(--text-color);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+        .search-nav:hover { background: var(--fill-tertiary); }
+        .search-hit { background: var(--highlight-bg) !important; color: var(--text-color) !important; }
+        .search-current { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-        #pin-bar{display:none;align-items:center;gap:8px;background:var(--surface);border-bottom:1px solid var(--hairline);padding:8px 14px;z-index:9}
-        #pin-bar.show{display:flex}
-        #pin-bar-main{flex:1;min-width:0;display:flex;align-items:center;gap:9px;cursor:pointer;border-right:3px solid var(--accent);padding-right:9px}
-        #pin-bar .pin-ico{font-size:15px}
-        #pin-bar-text{flex:1;min-width:0;font-size:13px;color:var(--text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        #pin-bar-list{display:none;background:var(--input-bg);border:none;border-radius:9px;width:32px;height:32px;cursor:pointer;color:var(--text-color);font-size:14px;align-items:center;justify-content:center}
-        #pin-bar-list:hover{filter:brightness(.95)}
-        #pin-bar-unpin{color:var(--secondary-text);font-size:16px;cursor:pointer;padding:0 4px}
+        /* Modals - Ant Design Modal */
+        #modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.45);
+            z-index: 15000;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        #modal-backdrop.show { display: flex; animation: backdropFade 0.16s ease; }
+        @keyframes backdropFade { from { opacity: 0; } to { opacity: 1; } }
+        .modal {
+            display: none;
+            background: var(--card-bg);
+            border: 1px solid var(--hairline);
+            border-radius: 12px;
+            padding: 20px 24px 22px;
+            width: 100%;
+            max-width: 410px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+        }
+        .modal.show { display: block; animation: modalPop 0.18s var(--ease-ant); }
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.96) translateY(6px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-bottom: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--hairline);
+        }
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-color);
+        }
+        .modal-title svg { color: var(--accent); flex-shrink: 0; }
+        .modal-subtitle { font-size: 12.5px; font-weight: 600; color: var(--secondary-text); margin: 18px 0 8px; }
+        .modal-hint { font-size: 13px; color: var(--secondary-text); margin-bottom: 12px; line-height: 1.7; }
+        .modal-input {
+            width: 100%;
+            border: 1px solid var(--border-color);
+            background: var(--input-bg);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 14.5px;
+            color: var(--text-color);
+            outline: none;
+            margin-bottom: 12px;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .modal-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.16); }
+        textarea.modal-input { resize: vertical; line-height: 1.85; }
+        .modal-primary {
+            width: 100%;
+            height: 40px;
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14.5px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.18s;
+        }
+        .modal-primary:hover { background: var(--accent-hover); }
+        .modal-close {
+            width: 100%;
+            height: 38px;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 10px;
+            font-family: inherit;
+            transition: border-color 0.18s, color 0.18s;
+        }
+        .modal-close:hover { border-color: var(--accent); color: var(--accent); }
 
-        #search-bar{display:none;align-items:center;gap:6px;background:var(--surface);border-bottom:1px solid var(--hairline);padding:8px 12px;z-index:11}
-        #search-bar.show{display:flex}
-        #search-input{flex:1;border:1px solid var(--hairline);background:var(--bg-color);border-radius:12px;padding:9px 12px;font-size:15px;color:var(--text-color);outline:none;font-family:inherit}
-        #search-input:focus{border-color:var(--accent)}
-        #search-count{font-size:12px;color:var(--secondary-text);min-width:42px;text-align:center}
-        .search-nav{background:var(--input-bg);border:none;border-radius:9px;width:34px;height:34px;cursor:pointer;color:var(--text-color);font-size:13px}
-        .search-nav:hover{filter:brightness(.95)}
-        .search-hit{background:var(--highlight-bg) !important;color:#0f1a24 !important}
-        .search-current{outline:2px solid var(--accent);outline-offset:1px}
+        #wallpaper-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .wp-swatch {
+            height: 64px;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 2px solid var(--hairline);
+            transition: transform 0.15s, border-color 0.15s;
+        }
+        .wp-swatch:hover { transform: translateY(-2px); border-color: var(--accent-hover); }
+        .wp-swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.22); }
 
-        #modal-backdrop{display:none;position:fixed;inset:0;background:rgba(15,26,36,.45);z-index:15000;justify-content:center;align-items:center;padding:16px;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
-        #modal-backdrop.show{display:flex}
-        .modal{display:none;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;padding:22px;width:100%;max-width:380px;max-height:85vh;overflow-y:auto;box-shadow:0 20px 50px rgba(15,26,36,.25)}
-        .modal.show{display:block}
-        .modal-title{font-size:17px;font-weight:700;margin-bottom:14px}
-        .modal-subtitle{font-size:13px;font-weight:700;color:var(--secondary-text);margin:18px 0 8px}
-        .modal-hint{font-size:13px;color:var(--secondary-text);margin-bottom:12px;line-height:1.7}
-        .modal-input{width:100%;border:1px solid var(--hairline);background:var(--bg-color);border-radius:12px;padding:12px 14px;font-size:15px;color:var(--text-color);outline:none;margin-bottom:12px;font-family:inherit}
-        .modal-input:focus{border-color:var(--accent);background:var(--surface)}
-        textarea.modal-input{resize:vertical;line-height:1.9}
-        .modal-primary{width:100%;background:var(--accent);color:#fff;border:none;padding:13px;border-radius:12px;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit}
-        .modal-primary:hover{background:var(--accent-strong)}
-        .modal-close{width:100%;background:transparent;border:1px solid var(--hairline);color:var(--secondary-text);padding:11px;border-radius:12px;font-size:14px;cursor:pointer;margin-top:12px;font-family:inherit}
+        .sched-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: var(--fill-secondary);
+            border: 1px solid var(--hairline);
+            border-radius: 8px;
+            padding: 9px 12px;
+            margin-bottom: 8px;
+        }
+        .sched-item .sc-text { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sched-item .sc-time { font-size: 11.5px; color: var(--secondary-text); white-space: nowrap; }
+        .sched-item .sc-cancel {
+            background: transparent;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s;
+        }
+        .sched-item .sc-cancel:hover { background: var(--danger-bg); }
+        .sched-empty { color: var(--secondary-text); font-size: 13px; text-align: center; padding: 14px 6px; }
 
-        #wallpaper-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-        .wp-swatch{height:62px;border-radius:14px;cursor:pointer;border:2px solid transparent;transition:transform .15s}
-        .wp-swatch:hover{transform:scale(1.05)}
-        .wp-swatch.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-
-        .sched-item{display:flex;align-items:center;gap:10px;background:var(--bg-color);border:1px solid var(--hairline);border-radius:12px;padding:10px 12px;margin-bottom:8px}
-        .sched-item .sc-text{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .sched-item .sc-time{font-size:11px;color:var(--secondary-text);white-space:nowrap}
-        .sched-item .sc-cancel{background:transparent;border:none;color:#e5484d;cursor:pointer;font-size:18px}
-        .sched-empty{color:var(--secondary-text);font-size:13px;text-align:center;padding:6px}
-
-        .checklist{min-width:210px}
-        .checklist-title{font-weight:700;font-size:14px;margin-bottom:8px}
-        .checklist-item{display:flex;align-items:flex-start;gap:8px;padding:4px 0;cursor:pointer;font-size:14px;line-height:1.5}
-        .checklist-item input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
-        .checklist-item.done span{text-decoration:line-through;opacity:.55}
+        .checklist { min-width: 220px; }
+        .checklist-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+        .checklist-item { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; cursor: pointer; font-size: 14px; line-height: 1.5; }
+        .checklist-item input { width: 17px; height: 17px; margin-top: 3px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+        .checklist-item.done span { text-decoration: line-through; opacity: 0.55; }
 
     </style>
     <script>
@@ -2233,132 +2968,226 @@ CHAT_PAGE = r"""
 <body>
 
 <div id="key-overlay">
-    <div id="key-overlay-card" style="padding:35px; border-radius:28px; width:340px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3);">
-        <h3 id="key-overlay-title" style="margin-top:0;">🔐 بازگشایی گفت‌وگو</h3>
-        <input type="password" id="kInp" style="width:100%; padding:15px; margin-bottom:20px; border-radius:14px; text-align:center; font-size:18px;" placeholder="کلید محرمانه">
-        <button onclick="startChat()" style="width:100%; background:var(--accent); color:white; border:none; padding:15px; border-radius:14px; font-weight:700; cursor:pointer; font-size:15px;">تایید</button>
+    <div id="key-overlay-card">
+        <div class="key-emblem" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3 id="key-overlay-title">بازگشایی گفت‌وگو</h3>
+        <p class="key-sub">کلید رمزنگاری سرتاسری این اتاق را وارد کنید تا پیام‌ها رمزگشایی شوند.</p>
+        <input type="password" id="kInp" placeholder="کلید محرمانه" onkeydown="if(event.key==='Enter')startChat()">
+        <button type="button" class="key-submit-btn" onclick="startChat()">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+            <span>تایید و ورود به گفت‌وگو</span>
+        </button>
     </div>
 </div>
 
-<div id="header">
-    <button class="theme-toggle" onclick="toggleTheme()" title="تغییر تم">🌙</button>
-    <b id="room-title">این‌چت</b>
-    <div id="status-bar">درحال اتصال...</div>
+<header id="header">
+    <div class="header-brand">
+        <div class="room-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        </div>
+        <div class="header-titles">
+            <b id="room-title">این‌چت</b>
+            <div id="status-bar">درحال اتصال...</div>
+        </div>
+    </div>
     <div id="header-actions">
-        <button id="call-audio-btn" class="call-hdr-btn" style="display:none" onpointerdown="event.preventDefault();" onclick="startCall('audio')" title="تماس صوتی">
-            <svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+        <button type="button" id="call-audio-btn" class="call-hdr-btn" style="display:none" onpointerdown="event.preventDefault();" onclick="startCall('audio')" title="تماس صوتی" aria-label="تماس صوتی">
+            <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
         </button>
-        <button id="call-video-btn" class="call-hdr-btn" style="display:none" onpointerdown="event.preventDefault();" onclick="startCall('video')" title="تماس تصویری">
-            <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+        <button type="button" id="call-video-btn" class="call-hdr-btn" style="display:none" onpointerdown="event.preventDefault();" onclick="startCall('video')" title="تماس تصویری" aria-label="تماس تصویری">
+            <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
         </button>
-        <button id="menu-btn" onpointerdown="event.preventDefault();" onclick="toggleHeaderMenu(event)" title="منو">⋮</button>
+        <button type="button" class="theme-toggle" onclick="toggleTheme()" title="تغییر تم" aria-label="تغییر تم"></button>
+        <button type="button" id="menu-btn" onpointerdown="event.preventDefault();" onclick="toggleHeaderMenu(event)" title="منو" aria-label="منوی گفت‌وگو">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        </button>
     </div>
-    <div id="header-menu">
-        <button onpointerdown="event.preventDefault();" onclick="openSearch()">🔍 جست‌وجو در گفت‌وگو</button>
-        <button onpointerdown="event.preventDefault();" onclick="openChecklist()">☑️ چک‌لیست مشترک</button>
-        <button onpointerdown="event.preventDefault();" onclick="openScheduled()">⏰ پیام‌های زمان‌بندی‌شده</button>
-        <button onpointerdown="event.preventDefault();" onclick="openWallpaper()">🎨 پس‌زمینهٔ گفت‌وگو</button>
-        <button class="menu-danger" onpointerdown="event.preventDefault();" onclick="location.href='/logout'">🚪 خروج</button>
+    <div id="header-menu" role="menu">
+        <button type="button" role="menuitem" onpointerdown="event.preventDefault();" onclick="openSearch()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>جست‌وجو در گفت‌وگو</span>
+        </button>
+        <button type="button" role="menuitem" onpointerdown="event.preventDefault();" onclick="openChecklist()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>چک‌لیست مشترک</span>
+        </button>
+        <button type="button" role="menuitem" onpointerdown="event.preventDefault();" onclick="openScheduled()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>پیام‌های زمان‌بندی‌شده</span>
+        </button>
+        <button type="button" role="menuitem" onpointerdown="event.preventDefault();" onclick="openWallpaper()">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            <span>پس‌زمینهٔ گفت‌وگو</span>
+        </button>
+        <div class="menu-divider"></div>
+        <button type="button" role="menuitem" class="menu-danger" onpointerdown="event.preventDefault();" onclick="location.href='/logout'">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>خروج</span>
+        </button>
     </div>
-</div>
+</header>
 
 <div id="search-bar">
-    <input id="search-input" type="text" placeholder="جست‌وجو..." oninput="runSearch()" autocomplete="off">
+    <input id="search-input" type="text" placeholder="جست‌وجو در پیام‌ها..." oninput="runSearch()" autocomplete="off">
     <span id="search-count"></span>
-    <button class="search-nav" onpointerdown="event.preventDefault();" onclick="searchStep(-1)" title="قبلی">▲</button>
-    <button class="search-nav" onpointerdown="event.preventDefault();" onclick="searchStep(1)" title="بعدی">▼</button>
-    <button class="search-nav" onpointerdown="event.preventDefault();" onclick="closeSearch()" title="بستن">✕</button>
+    <button type="button" class="search-nav" onpointerdown="event.preventDefault();" onclick="searchStep(-1)" title="قبلی" aria-label="نتیجه قبلی">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+    </button>
+    <button type="button" class="search-nav" onpointerdown="event.preventDefault();" onclick="searchStep(1)" title="بعدی" aria-label="نتیجه بعدی">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <button type="button" class="search-nav" onpointerdown="event.preventDefault();" onclick="closeSearch()" title="بستن" aria-label="بستن جست‌وجو">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
 </div>
 
 <div id="pin-bar">
     <div id="pin-bar-main" onclick="pinBarGo()">
-        <span class="pin-ico">📌</span>
+        <span class="pin-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+        </span>
         <div id="pin-bar-text"></div>
     </div>
-    <button id="pin-bar-list" onpointerdown="event.preventDefault();" onclick="openPinnedList(event)" title="همهٔ پیام‌های سنجاق‌شده">☰</button>
-    <span id="pin-bar-unpin" onpointerdown="event.preventDefault();" onclick="pinBarUnpin(event)" title="برداشتن سنجاق">✕</span>
+    <button type="button" id="pin-bar-list" onpointerdown="event.preventDefault();" onclick="openPinnedList(event)" title="همهٔ پیام‌های سنجاق‌شده" aria-label="همهٔ پیام‌های سنجاق‌شده">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+    </button>
+    <button type="button" id="pin-bar-unpin" onpointerdown="event.preventDefault();" onclick="pinBarUnpin(event)" title="برداشتن سنجاق" aria-label="برداشتن سنجاق">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
 </div>
 
-<div id="chat-box" onscroll="handleScroll()"></div>
+<main id="chat-box" onscroll="handleScroll()"></main>
 <div id="typing-status"></div>
 
 <div id="reply-preview">
-    <div style="border-right: 4px solid var(--accent); padding-right: 10px;">
-        <div style="font-size:12px; color:var(--accent); font-weight:700;">پاسخ به:</div>
-        <div id="reply-text" style="font-size:13px; color:var(--secondary-text);"></div>
+    <div class="preview-body">
+        <div class="preview-title">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            <span>پاسخ به:</span>
+        </div>
+        <div id="reply-text" class="preview-text"></div>
     </div>
-    <span onpointerdown="event.preventDefault();" onclick="cancelReply(true)" style="cursor:pointer; font-size:20px; color:var(--secondary-text);">✕</span>
+    <button type="button" class="banner-close-btn" onpointerdown="event.preventDefault();" onclick="cancelReply(true)" title="لغو پاسخ" aria-label="لغو پاسخ">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
 </div>
 <div id="edit-preview">
-    <div style="border-right: 4px solid #ff9800; padding-right: 10px;">
-        <div style="font-size:12px; color:#ff9800; font-weight:700;">در حال ویرایش:</div>
-        <div id="edit-text" style="font-size:13px; color:var(--secondary-text);"></div>
+    <div class="preview-body">
+        <div class="preview-title">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <span>در حال ویرایش:</span>
+        </div>
+        <div id="edit-text" class="preview-text"></div>
     </div>
-    <span onpointerdown="event.preventDefault();" onclick="cancelEdit(true)" style="cursor:pointer; font-size:20px; color:var(--secondary-text);">✕</span>
+    <button type="button" class="banner-close-btn" onpointerdown="event.preventDefault();" onclick="cancelEdit(true)" title="لغو ویرایش" aria-label="لغو ویرایش">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
 </div>
-<div id="new-msg-bubble" onpointerdown="event.preventDefault();" onclick="scrollToBottom()">پیام جدید 👇</div>
-<div id="scroll-down-btn" onpointerdown="event.preventDefault();" onclick="scrollToBottom()" title="اسکرول به پایین">⬇</div>
+<button type="button" id="new-msg-bubble" onpointerdown="event.preventDefault();" onclick="scrollToBottom()" style="border:none;">
+    <span>پیام جدید</span>
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+</button>
+<button type="button" id="scroll-down-btn" onpointerdown="event.preventDefault();" onclick="scrollToBottom()" title="اسکرول به پایین" aria-label="اسکرول به پایین">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+</button>
 <div id="recording-ui">
     <div class="recording-indicator"></div>
     <span class="recording-time" id="recording-time">0:00</span>
-    <button class="recording-cancel" onclick="cancelRecording()">انصراف</button>
-    <button class="recording-send" onclick="sendRecording()">ارسال</button>
+    <button type="button" class="recording-cancel" onclick="cancelRecording()">انصراف</button>
+    <button type="button" class="recording-send" onclick="sendRecording()">ارسال</button>
 </div>
 <div id="video-note-ui">
     <video id="video-note-preview" muted autoplay playsinline></video>
-    <button class="recording-cancel" onclick="cancelVideoNote()">انصراف</button>
-    <button class="recording-send" onclick="sendVideoNote()">ارسال</button>
+    <button type="button" class="recording-cancel" onclick="cancelVideoNote()">انصراف</button>
+    <button type="button" class="recording-send" onclick="sendVideoNote()">ارسال</button>
 </div>
 <div id="input-container">
-    <button class="icon-btn send-btn" onpointerdown="event.preventDefault();" onclick="sendTxt()">
-        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    <button type="button" class="icon-btn send-btn" onpointerdown="event.preventDefault();" onclick="sendTxt()" title="ارسال پیام" aria-label="ارسال پیام">
+        <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
     </button>
     <div id="composer-wrap">
-        <div id="msgInput" contenteditable="true" dir="auto" data-placeholder="پیام بنویسید..." role="textbox" aria-multiline="true"></div>
+        <div id="msgInput" contenteditable="true" dir="auto" data-placeholder="پیام بنویسید..." role="textbox" aria-multiline="true" aria-label="متن پیام"></div>
     </div>
-    <button class="icon-btn" id="video-note-btn" onpointerdown="event.preventDefault();" onclick="toggleVideoNoteRecording()" title="Video Note">
-        <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
+    <button type="button" class="icon-btn" id="video-note-btn" onpointerdown="event.preventDefault();" onclick="toggleVideoNoteRecording()" title="پیام ویدیویی" aria-label="ضبط پیام ویدیویی">
+        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
     </button>
-    <button class="icon-btn mic-btn" id="mic-btn" onpointerdown="event.preventDefault();" onclick="toggleRecording()">
-        <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+    <button type="button" class="icon-btn mic-btn" id="mic-btn" onpointerdown="event.preventDefault();" onclick="toggleRecording()" title="پیام صوتی" aria-label="ضبط پیام صوتی">
+        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
     </button>
-    <button class="icon-btn" onclick="document.getElementById('fInp').click()" title="ارسال فایل">
-        <svg viewBox="0 0 24 24"><path d="M19 7v2.99s-1.99.01-2 0V7h-3s.01-1.99 0-2h3V2h2v3h3v2h-3zm-3 4V8h-3V5H5c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8h-3zM5 19l3-4 2 3 3-4 4 5H5z"/></svg>
+    <button type="button" class="icon-btn" onclick="document.getElementById('fInp').click()" title="ارسال فایل" aria-label="پیوست فایل">
+        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
     </button>
     <input type="file" id="fInp" hidden onchange="sendAttachment(this)">
 </div>
-<div id="copy-bubble">✓ کپی شد</div>
+<div id="copy-bubble" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    <span>کپی شد</span>
+</div>
 
 <!-- مودال‌های فیچرها -->
 <div id="modal-backdrop" onclick="closeModals(event)">
-    <div id="wallpaper-modal" class="modal" onclick="event.stopPropagation()">
-        <div class="modal-title">🎨 پس‌زمینهٔ گفت‌وگو</div>
+    <div id="wallpaper-modal" class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>پس‌زمینهٔ گفت‌وگو</span>
+            </div>
+            <button type="button" class="banner-close-btn" onclick="closeModals()" aria-label="بستن">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
         <div id="wallpaper-grid"></div>
-        <button class="modal-close" onclick="closeModals()">بستن</button>
+        <button type="button" class="modal-close" onclick="closeModals()">بستن</button>
     </div>
 
-    <div id="scheduled-modal" class="modal" onclick="event.stopPropagation()">
-        <div class="modal-title">⏰ ارسال زمان‌بندی‌شده</div>
+    <div id="scheduled-modal" class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                <span>ارسال زمان‌بندی‌شده</span>
+            </div>
+            <button type="button" class="banner-close-btn" onclick="closeModals()" aria-label="بستن">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
         <div class="modal-hint">متن داخل کادر پیام را در زمان دلخواه ارسال کن.</div>
         <input id="schedule-time" type="datetime-local" class="modal-input">
-        <button class="modal-primary" onclick="scheduleCurrentText()">زمان‌بندی متن کادر پیام</button>
+        <button type="button" class="modal-primary" onclick="scheduleCurrentText()">زمان‌بندی متن کادر پیام</button>
         <div class="modal-subtitle">در صف ارسال</div>
         <div id="scheduled-list"></div>
-        <button class="modal-close" onclick="closeModals()">بستن</button>
+        <button type="button" class="modal-close" onclick="closeModals()">بستن</button>
     </div>
 
-    <div id="pinned-modal" class="modal" onclick="event.stopPropagation()">
-        <div class="modal-title">📌 پیام‌های سنجاق‌شده</div>
+    <div id="pinned-modal" class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+                <span>پیام‌های سنجاق‌شده</span>
+            </div>
+            <button type="button" class="banner-close-btn" onclick="closeModals()" aria-label="بستن">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
         <div id="pinned-list"></div>
-        <button class="modal-close" onclick="closeModals()">بستن</button>
+        <button type="button" class="modal-close" onclick="closeModals()">بستن</button>
     </div>
 
-    <div id="checklist-modal" class="modal" onclick="event.stopPropagation()">
-        <div class="modal-title">☑️ چک‌لیست مشترک</div>
+    <div id="checklist-modal" class="modal" role="dialog" aria-modal="true" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <div class="modal-title">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                <span>چک‌لیست مشترک</span>
+            </div>
+            <button type="button" class="banner-close-btn" onclick="closeModals()" aria-label="بستن">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
         <input id="checklist-title" class="modal-input" maxlength="80" placeholder="عنوان (مثلاً: خرید خونه)">
         <textarea id="checklist-items" class="modal-input" rows="5" placeholder="هر آیتم در یک خط&#10;شیر&#10;نان&#10;تخم‌مرغ"></textarea>
-        <button class="modal-primary" onclick="sendChecklist()">ارسال چک‌لیست</button>
-        <button class="modal-close" onclick="closeModals()">بستن</button>
+        <button type="button" class="modal-primary" onclick="sendChecklist()">ارسال چک‌لیست</button>
+        <button type="button" class="modal-close" onclick="closeModals()">بستن</button>
     </div>
 </div>
 <div id="reaction-menu" class="reaction-menu">
@@ -2369,88 +3198,90 @@ CHAT_PAGE = r"""
     <span class="reaction-emoji" onclick="selectReaction('😢')">😢</span>
 </div>
 <div id="composer-context-menu">
-    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('regular')">Tx</button>
-    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('bold')">B</button>
-    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('italic')">I</button>
-    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('spoiler')">🙈</button>
-    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('link')">🔗</button>
+    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('regular')" title="متن ساده">Tx</button>
+    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('bold')" title="ضخیم">B</button>
+    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('italic')" title="مورب"><em>I</em></button>
+    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('spoiler')" title="اسپویلر" aria-label="اسپویلر">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+    </button>
+    <button class="composer-menu-btn" type="button" onpointerdown="event.preventDefault();" onclick="runComposerMenuAction('link')" title="افزودن لینک" aria-label="افزودن لینک">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    </button>
 </div>
 
 <!-- ============ تماس صوتی/تصویری (WebRTC) ============ -->
 <style>
-#call-screen{position:fixed;inset:0;z-index:100000;background:#0b141a;display:none;flex-direction:column;overflow:hidden}
+#call-screen{position:fixed;inset:0;z-index:100000;background:#0a0c10;display:none;flex-direction:column;overflow:hidden}
 #call-screen.show{display:flex}
-/* ناحیهٔ بزرگ (پس‌زمینه) — object-fit:contain تا تصویر موبایل کشیده/زوم نشود */
-#call-big{position:absolute;inset:0;z-index:1;background:#0b141a}
-#call-big video{width:100%;height:100%;object-fit:contain;background:#0b141a}
-/* تصویر کوچک قابل‌جابه‌جایی (PiP) */
-#call-pip{position:absolute;top:18px;right:18px;width:31vw;max-width:132px;aspect-ratio:9/16;border-radius:16px;overflow:hidden;z-index:3;background:#1b2a33;box-shadow:0 6px 22px rgba(0,0,0,.5);cursor:grab;touch-action:none;transition:opacity .2s;user-select:none}
+#call-big{position:absolute;inset:0;z-index:1;background:#0a0c10}
+#call-big video{width:100%;height:100%;object-fit:contain;background:#0a0c10}
+#call-pip{position:absolute;top:18px;right:18px;width:31vw;max-width:132px;aspect-ratio:9/16;border-radius:12px;overflow:hidden;z-index:3;background:#141414;border:1px solid rgba(255,255,255,.14);box-shadow:0 8px 24px rgba(0,0,0,.5);cursor:grab;touch-action:none;transition:opacity .2s;user-select:none}
 #call-pip:active{cursor:grabbing}
 #call-pip video{width:100%;height:100%;object-fit:cover;pointer-events:none}
-#call-pip #call-local-video{transform:scaleX(-1)}   /* تصویر خودم فقط در حالت کوچک آینه‌ای */
+#call-pip #call-local-video{transform:scaleX(-1)}
 #call-screen.audio-only #call-big,#call-screen.audio-only #call-pip{display:none}
-/* وقتی تصویر خودم تمام‌صفحه است و دوربین خاموش → به‌جای صفحهٔ سیاه، نشانگر نمایش بده */
-#call-camoff{position:absolute;inset:0;z-index:2;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#0b141a;color:#9fb3c8;font-size:16px}
+#call-camoff{position:absolute;inset:0;z-index:2;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0a0c10;color:rgba(255,255,255,.65);font-size:15px}
 #call-overlay-top{position:absolute;top:0;left:0;right:0;z-index:4;padding:34px 22px 60px;text-align:center;color:#fff;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent);pointer-events:none}
-#call-avatar{width:118px;height:118px;border-radius:50%;margin:6vh auto 18px;background:linear-gradient(135deg,#2aabee,#1c84c6);display:flex;align-items:center;justify-content:center;font-size:54px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#call-avatar{width:112px;height:112px;border-radius:50%;margin:6vh auto 18px;background:#1677ff;display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 12px 36px rgba(22,119,255,.35)}
 #call-screen:not(.audio-only) #call-avatar{display:none}
-#call-peer-name{font-size:23px;font-weight:700;margin-bottom:8px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-#call-status-text{font-size:15px;opacity:.92;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-#call-quality{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:12.5px;opacity:.9}
-#call-quality .dot{width:8px;height:8px;border-radius:50%;background:#4caf50}
-#call-quality.medium .dot{background:#ffb300}
-#call-quality.bad .dot{background:#f44336}
-#call-controls{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:26px 18px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px;background:linear-gradient(0deg,rgba(0,0,0,.6),transparent)}
-.call-btn{width:58px;height:58px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);transition:transform .12s,background .15s;font-size:25px;color:#fff}
-.call-btn:active{transform:scale(.9)}
-.call-btn svg{width:26px;height:26px;fill:#fff}
-.call-btn.off{background:#fff}
-.call-btn.off svg{fill:#0b141a}
-.call-btn.hangup{background:#f44336}
-.call-btn.accept{background:#4caf50}
-/* نوار واکنش (ری‌اکشن) داخل تماس */
-#call-react-bar{position:absolute;bottom:calc(116px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) scale(.85);z-index:6;display:flex;gap:4px;padding:8px 12px;border-radius:32px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:all .18s}
+#call-peer-name{font-size:22px;font-weight:700;margin-bottom:6px;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+#call-status-text{font-size:14.5px;opacity:.88;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+#call-quality{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:3px 10px;border-radius:20px;background:rgba(255,255,255,.1);font-size:12px}
+#call-quality .dot{width:7px;height:7px;border-radius:50%;background:#52c41a}
+#call-quality.medium .dot{background:#faad14}
+#call-quality.bad .dot{background:#ff4d4f}
+#call-controls{position:absolute;bottom:0;left:0;right:0;z-index:5;padding:24px 18px calc(30px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:14px;background:linear-gradient(0deg,rgba(0,0,0,.65),transparent)}
+.call-btn{width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.16);cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);transition:transform .12s,background .15s;color:#fff}
+.call-btn:active{transform:scale(.92)}
+.call-btn svg{width:22px;height:22px;fill:#fff}
+.call-btn.off{background:#ffffff;border-color:#ffffff;color:#141414}
+.call-btn.off svg{fill:#141414}
+.call-btn.hangup{background:#ff4d4f;border-color:#ff4d4f}
+.call-btn.accept{background:#52c41a;border-color:#52c41a}
+#call-react-bar{position:absolute;bottom:calc(112px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) scale(.85);z-index:6;display:flex;gap:4px;padding:7px 12px;border-radius:32px;background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.12);opacity:0;pointer-events:none;transition:all .18s}
 #call-react-bar.show{opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1)}
-#call-react-bar span{font-size:27px;cursor:pointer;line-height:1;transition:transform .12s;padding:2px}
-#call-react-bar span:active{transform:scale(1.5)}
-/* ایموجی شناور هنگام واکنش */
-.call-float-emoji{position:absolute;bottom:120px;z-index:6;font-size:42px;pointer-events:none;will-change:transform,opacity;animation:callFloat 2.6s ease-out forwards}
+#call-react-bar span{font-size:25px;cursor:pointer;line-height:1;transition:transform .12s;padding:2px}
+#call-react-bar span:active{transform:scale(1.4)}
+.call-float-emoji{position:absolute;bottom:120px;z-index:6;font-size:40px;pointer-events:none;will-change:transform,opacity;animation:callFloat 2.6s ease-out forwards}
 @keyframes callFloat{0%{transform:translateY(0) scale(.5);opacity:0}12%{opacity:1;transform:translateY(-14px) scale(1.15)}100%{transform:translateY(-58vh) scale(1);opacity:0}}
-#call-incoming{position:fixed;inset:0;z-index:100001;background:rgba(11,20,26,.97);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+#call-incoming{position:fixed;inset:0;z-index:100001;background:rgba(10,12,16,.96);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff}
 #call-incoming.show{display:flex}
-#call-incoming .ring-avatar{width:124px;height:124px;border-radius:50%;background:linear-gradient(135deg,#2aabee,#1c84c6);display:flex;align-items:center;justify-content:center;font-size:58px;margin-bottom:24px;animation:callPulse 1.4s ease-in-out infinite}
-@keyframes callPulse{0%,100%{box-shadow:0 0 0 0 rgba(42,171,238,.55)}50%{box-shadow:0 0 0 24px rgba(42,171,238,0)}}
-#call-incoming .ring-name{font-size:24px;font-weight:700;margin-bottom:6px}
-#call-incoming .ring-sub{font-size:15px;opacity:.85;margin-bottom:48px}
+#call-incoming .ring-avatar{width:116px;height:116px;border-radius:50%;background:#1677ff;display:flex;align-items:center;justify-content:center;color:#fff;margin-bottom:24px;animation:callPulse 1.5s ease-in-out infinite}
+@keyframes callPulse{0%,100%{box-shadow:0 0 0 0 rgba(22,119,255,.55)}50%{box-shadow:0 0 0 24px rgba(22,119,255,0)}}
+#call-incoming .ring-name{font-size:23px;font-weight:700;margin-bottom:6px}
+#call-incoming .ring-sub{font-size:14.5px;opacity:.8;margin-bottom:46px}
 #call-incoming .ring-actions{display:flex;gap:64px}
 .ring-action{display:flex;flex-direction:column;align-items:center;gap:10px;font-size:13px;color:#fff;cursor:pointer}
-.call-hdr-btn{background:var(--input-bg);border:none;border-radius:50%;width:38px;height:38px;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;transition:all .2s}
-.call-hdr-btn:hover{filter:brightness(.95);transform:scale(1.06)}
-.call-hdr-btn:active{transform:scale(.94)}
-.call-hdr-btn svg{width:21px;height:21px;fill:var(--accent)}
 </style>
 <div id="call-incoming">
-    <div class="ring-avatar" id="ring-avatar">📞</div>
+    <div class="ring-avatar" id="ring-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+    </div>
     <div class="ring-name" id="ring-name">تماس ورودی</div>
     <div class="ring-sub" id="ring-sub">تماس صوتی</div>
     <div class="ring-actions">
         <div class="ring-action" onclick="declineIncoming()">
-            <button class="call-btn hangup"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.7l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button>
+            <button type="button" class="call-btn hangup" aria-label="رد تماس"><svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.7l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg></button>
             <span>رد تماس</span>
         </div>
         <div class="ring-action" onclick="acceptIncoming()">
-            <button class="call-btn accept"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1H7.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button>
+            <button type="button" class="call-btn accept" aria-label="پاسخ به تماس"><svg viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1H7.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></button>
             <span>پاسخ</span>
         </div>
     </div>
 </div>
 <div id="call-screen">
     <div id="call-big"><video id="call-remote-video" autoplay playsinline muted></video></div>
-    <div id="call-camoff"><span style="font-size:56px">📷</span><span>دوربین خاموش است</span></div>
+    <div id="call-camoff">
+        <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2m5.66 0H14a2 2 0 0 1 2 2v3.34l1 1L23 7v10"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        <span>دوربین خاموش است</span>
+    </div>
     <div id="call-pip"><video id="call-local-video" autoplay playsinline muted></video></div>
     <audio id="call-remote-audio" autoplay></audio>
     <div id="call-overlay-top">
-        <div id="call-avatar">👤</div>
+        <div id="call-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
         <div id="call-peer-name">طرف مقابل</div>
         <div id="call-status-text">در حال اتصال…</div>
         <div id="call-quality"><span class="dot"></span><span id="call-quality-text">عالی</span></div>
@@ -2466,67 +3297,68 @@ CHAT_PAGE = r"""
         <span onclick="sendReaction('👏')">👏</span>
     </div>
     <div id="call-controls">
-        <button class="call-btn" id="call-react-btn" onclick="toggleReactBar()" title="واکنش">😊</button>
-        <button class="call-btn" id="call-mic-btn" onclick="toggleMic()" title="میکروفون">
+        <button type="button" class="call-btn" id="call-react-btn" onclick="toggleReactBar()" title="واکنش" aria-label="واکنش">
+            <svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </button>
+        <button type="button" class="call-btn" id="call-mic-btn" onclick="toggleMic()" title="میکروفون" aria-label="میکروفون">
             <svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
         </button>
-        <button class="call-btn" id="call-cam-btn" onclick="toggleCam()" title="دوربین">
+        <button type="button" class="call-btn" id="call-cam-btn" onclick="toggleCam()" title="دوربین" aria-label="دوربین">
             <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>
         </button>
-        <button class="call-btn hangup" onclick="hangupCall()" title="پایان تماس">
+        <button type="button" class="call-btn hangup" onclick="hangupCall()" title="پایان تماس" aria-label="پایان تماس">
             <svg viewBox="0 0 24 24"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.7l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z"/></svg>
         </button>
     </div>
 </div>
 
 <script>
+    const ICON_SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const ICON_MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    const ICON_CHECK_SINGLE = '<span class="sent-tick" title="ارسال شده"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></span>';
+    const ICON_CHECK_DOUBLE = '<span class="seen-status" title="خوانده شده"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 6 7 17 2 12"/><polyline points="22 10 13 19 11 17"/></svg></span>';
+    const ICON_EDITED = '<span class="edited-badge" title="ویرایش شده"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>ویرایش‌شده</span>';
+    const ICON_CLOSE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    const ICON_ACT_REPLY = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>';
+    const ICON_ACT_PIN = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>';
+    const ICON_ACT_EDIT = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+    const ICON_ACT_DEL = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
     // تابع تغییر تم
     function toggleTheme() {
         const currentTheme = document.documentElement.getAttribute('data-theme');
         const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', newTheme);
         localStorage.setItem('theme', newTheme);
-        
-        // تغییر آیکون دکمه
+
         const themeBtn = document.querySelector('.theme-toggle');
         if (themeBtn) {
-            themeBtn.textContent = newTheme === 'dark' ? '☀️' : '🌙';
+            themeBtn.innerHTML = newTheme === 'dark' ? ICON_SUN : ICON_MOON;
         }
-        
-        // به‌روزرسانی overlay key
+
         updateKeyOverlayTheme(newTheme);
-        // والپیپر را با تم جدید دوباره اعمال کن
         if (typeof loadWallpaper === 'function') loadWallpaper();
     }
 
     function updateKeyOverlayTheme(theme) {
-        const card = document.getElementById('key-overlay-card');
-        const title = document.getElementById('key-overlay-title');
-        const input = document.getElementById('kInp');
-        
-        if (card && title && input) {
-            const cardBg = getComputedStyle(document.documentElement).getPropertyValue('--card-bg') || (theme === 'dark' ? '#1e1e1e' : 'white');
-            const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color') || (theme === 'dark' ? '#e0e0e0' : '#263238');
-            const inputBorder = getComputedStyle(document.documentElement).getPropertyValue('--input-border') || (theme === 'dark' ? '#424242' : '#cfd8dc');
-            const inputBg = getComputedStyle(document.documentElement).getPropertyValue('--input-bg') || (theme === 'dark' ? '#2a3942' : 'white');
-            
-            card.style.background = cardBg.trim() || (theme === 'dark' ? '#1e1e1e' : 'white');
-            card.style.transition = 'background 0.3s';
-            title.style.color = textColor.trim() || (theme === 'dark' ? '#e0e0e0' : '#263238');
-            title.style.transition = 'color 0.3s';
-            input.style.border = `1px solid ${inputBorder.trim() || (theme === 'dark' ? '#424242' : '#cfd8dc')}`;
-            input.style.background = inputBg.trim() || (theme === 'dark' ? '#2a3942' : 'white');
-            input.style.color = textColor.trim() || (theme === 'dark' ? '#e0e0e0' : '#263238');
-            input.style.transition = 'all 0.3s';
-        }
+        // استایل‌های overlay از طریق CSS variables تم مدیریت می‌شوند
     }
-    
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            if (typeof closeModals === 'function') closeModals();
+            if (typeof closeHeaderMenu === 'function') closeHeaderMenu();
+            const sb = document.getElementById('search-bar');
+            if (sb && sb.classList.contains('show') && typeof closeSearch === 'function') closeSearch();
+        }
+    });
+
     // تنظیم آیکون اولیه
     document.addEventListener('DOMContentLoaded', function() {
         const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
         const themeBtn = document.querySelector('.theme-toggle');
         if (themeBtn) {
-            themeBtn.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+            themeBtn.innerHTML = currentTheme === 'dark' ? ICON_SUN : ICON_MOON;
         }
         updateKeyOverlayTheme(currentTheme);
         updateFavicon();
@@ -2640,10 +3472,10 @@ CHAT_PAGE = r"""
         if (!ctx) return "";
 
         const grad = ctx.createLinearGradient(0, 0, 64, 64);
-        grad.addColorStop(0, '#00a884');
-        grad.addColorStop(1, '#005c4b');
+        grad.addColorStop(0, '#1677ff');
+        grad.addColorStop(1, '#0958d9');
         ctx.fillStyle = grad;
-        roundRectPath(ctx, 4, 4, 56, 56, 18);
+        roundRectPath(ctx, 4, 4, 56, 56, 16);
         ctx.fill();
 
         ctx.fillStyle = '#ffffff';
@@ -2657,7 +3489,7 @@ CHAT_PAGE = r"""
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = '#00a884';
+        ctx.fillStyle = '#1677ff';
         [22, 32, 42].forEach((x) => {
             ctx.beginPath();
             ctx.arc(x, 31, 2.8, 0, Math.PI * 2);
@@ -2796,7 +3628,7 @@ CHAT_PAGE = r"""
     let copyBubbleTimer = null;
     function showCopyBubble(){
         const b = document.getElementById('copy-bubble');
-        b.style.display = 'block';
+        b.style.display = 'flex';
         b.style.opacity = '1';
         if (copyBubbleTimer) clearTimeout(copyBubbleTimer);
         copyBubbleTimer = setTimeout(() => {
@@ -3405,7 +4237,7 @@ CHAT_PAGE = r"""
                     if(autoScroll) {
                         scrollToBottom();
                     } else {
-                        document.getElementById('new-msg-bubble').style.display = 'block';
+                        document.getElementById('new-msg-bubble').style.display = 'inline-flex';
                     }
                 }
                 setTimeout(() => handleScroll(), 100);
@@ -3453,14 +4285,14 @@ CHAT_PAGE = r"""
             var liteReplyText = m.reply_text ? escapeHtml(await dec(m.reply_text)) : '';
             var liteReply = m.reply_id ? `<div class="reply-area" onclick="scrollToMsg('${m.reply_id}')">${liteReplyText}</div>` : '';
             var liteReact = m.react ? `<div class="reaction">${escapeHtml(m.react)}</div>` : '';
-            var liteSeen = (m.sender_id === myId && m.seen) ? '<span class="seen-status">✓✓</span>' : (m.sender_id === myId ? '✓' : '');
-            var liteEditedIcon = m.edited ? '<span style="font-size:9px; opacity:0.7; margin-right:4px;">✏️</span>' : '';
+            var liteSeen = (m.sender_id === myId && m.seen) ? ICON_CHECK_DOUBLE : (m.sender_id === myId ? ICON_CHECK_SINGLE : '');
+            var liteEditedIcon = m.edited ? ICON_EDITED : '';
             var liteFooter = `<div class="footer-info">${liteEditedIcon}<span>${m.time}</span> ${liteSeen}</div>`;
             var liteReplyLabel = m.type === 'image' ? 'تصویر' : (m.type === 'video_note' ? 'پیام ویدیویی' : (m.type === 'file' ? 'فایل' : 'پیام صوتی'));
             var liteActions = `<div class="msg-actions">
-                ${m.sender_id === myId ? `<span onpointerdown="event.preventDefault();" onclick="deleteMsg('${m.id}')">حذف</span>` : ''}
-                <span class="pin-btn" onpointerdown="event.preventDefault();">${m.pinned ? 'برداشتن سنجاق' : 'سنجاق'}</span>
-                <span onpointerdown="event.preventDefault();" onclick="setReply('${m.id}', '${liteReplyLabel}')">پاسخ</span>
+                ${m.sender_id === myId ? `<span class="del-action" onpointerdown="event.preventDefault();" onclick="deleteMsg('${m.id}')">${ICON_ACT_DEL}حذف</span>` : ''}
+                <span class="pin-btn" onpointerdown="event.preventDefault();">${ICON_ACT_PIN}${m.pinned ? 'برداشتن سنجاق' : 'سنجاق'}</span>
+                <span onpointerdown="event.preventDefault();" onclick="setReply('${m.id}', '${liteReplyLabel}')">${ICON_ACT_REPLY}پاسخ</span>
             </div>`;
             var replyEl = old.querySelector('.reply-area');
             if (liteReply) {
@@ -3598,23 +4430,23 @@ CHAT_PAGE = r"""
         let replyText = m.reply_text ? escapeHtml(await dec(m.reply_text)) : '';
         let reply = m.reply_id ? `<div class="reply-area" onclick="scrollToMsg('${m.reply_id}')">${replyText}</div>` : '';
         let react = m.react ? `<div class="reaction">${escapeHtml(m.react)}</div>` : '';
-        let seen = (m.sender_id === myId && m.seen) ? '<span class="seen-status">✓✓</span>' : (m.sender_id === myId ? '✓' : '');
+        let seen = (m.sender_id === myId && m.seen) ? ICON_CHECK_DOUBLE : (m.sender_id === myId ? ICON_CHECK_SINGLE : '');
 
         // برچسب پاسخ به‌صورت متن خام نگه‌داشته می‌شود و از طریق JS (نه اتریبیوت HTML) به هندلر داده می‌شود تا از XSS جلوگیری شود
-        const replyLabel = m.type === 'image' ? 'تصویر' : m.type === 'voice' ? 'پیام صوتی' : m.type === 'video_note' ? 'پیام ویدیویی' : m.type === 'file' ? 'فایل' : m.type === 'checklist' ? ('☑️ ' + ((checklistData && checklistData.title) || 'چک‌لیست')) : content.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 100);
+        const replyLabel = m.type === 'image' ? 'تصویر' : m.type === 'voice' ? 'پیام صوتی' : m.type === 'video_note' ? 'پیام ویدیویی' : m.type === 'file' ? 'فایل' : m.type === 'checklist' ? ('چک‌لیست: ' + ((checklistData && checklistData.title) || 'مشترک')) : content.replace(/\n/g, ' ').replace(/\s+/g, ' ').trim().substring(0, 100);
         const canEdit = (m.sender_id === myId && m.type === 'text');
         const pinLabel = m.pinned ? 'برداشتن سنجاق' : 'سنجاق';
         let actions = `<div class="msg-actions">
-            ${m.sender_id === myId ? `<span onpointerdown="event.preventDefault();" onclick="deleteMsg('${m.id}')">حذف</span>` : ''}
-            ${canEdit ? `<span onpointerdown="event.preventDefault();" onclick="editMsg('${m.id}', ${m.edited ? 'true' : 'false'})">ویرایش</span>` : ''}
-            <span class="pin-btn" onpointerdown="event.preventDefault();">${pinLabel}</span>
-            <span class="reply-btn" onpointerdown="event.preventDefault();">پاسخ</span>
+            ${m.sender_id === myId ? `<span class="del-action" onpointerdown="event.preventDefault();" onclick="deleteMsg('${m.id}')">${ICON_ACT_DEL}حذف</span>` : ''}
+            ${canEdit ? `<span onpointerdown="event.preventDefault();" onclick="editMsg('${m.id}', ${m.edited ? 'true' : 'false'})">${ICON_ACT_EDIT}ویرایش</span>` : ''}
+            <span class="pin-btn" onpointerdown="event.preventDefault();">${ICON_ACT_PIN}${pinLabel}</span>
+            <span class="reply-btn" onpointerdown="event.preventDefault();">${ICON_ACT_REPLY}پاسخ</span>
         </div>`;
 
         let body;
         if (m.type === 'image') {
             const safeSrc = /^data:image\//i.test(content) ? content : '';
-            body = `<img src="${escapeAttr(safeSrc)}" style="max-width:100%; border-radius:12px;">`;
+            body = `<img src="${escapeAttr(safeSrc)}" style="max-width:100%; border-radius:10px;">`;
         } else if (m.type === 'voice') {
             body = createVoicePlayer(voiceMeta || { legacySrc: content }, m.id);
         } else if (m.type === 'video_note') {
@@ -3627,7 +4459,7 @@ CHAT_PAGE = r"""
             body = payloadToHtml(textPayload);
         }
 
-        let editedIcon = m.edited ? '<span style="font-size:9px; opacity:0.7; margin-right:4px;">✏️</span>' : '';
+        let editedIcon = m.edited ? ICON_EDITED : '';
         div.innerHTML = `${reply} ${body} ${react} <div class="footer-info">${editedIcon}<span>${m.time}</span> ${seen}</div> ${actions}`;
         div.dataset.plain = (m.type === 'text' || m.type === 'checklist') ? content : '';
         const replyBtn = div.querySelector('.reply-btn');
@@ -3766,13 +4598,14 @@ CHAT_PAGE = r"""
     function getFileEmoji(fileName, mimeType) {
         const lowerName = (fileName || '').toLowerCase();
         const mime = mimeType || '';
-        if (mime.startsWith('audio/')) return '🎵';
-        if (mime.startsWith('video/')) return '🎬';
-        if (mime.includes('pdf') || lowerName.endsWith('.pdf')) return '📄';
-        if (mime.includes('zip') || mime.includes('rar') || lowerName.endsWith('.zip') || lowerName.endsWith('.rar') || lowerName.endsWith('.7z')) return '🗜️';
-        if (mime.includes('word') || lowerName.endsWith('.doc') || lowerName.endsWith('.docx')) return '📝';
-        if (mime.includes('excel') || lowerName.endsWith('.xls') || lowerName.endsWith('.xlsx')) return '📊';
-        return '📎';
+        const wrap = (inner) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+        if (mime.startsWith('audio/')) return wrap('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>');
+        if (mime.startsWith('video/')) return wrap('<rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>');
+        if (mime.includes('pdf') || lowerName.endsWith('.pdf')) return wrap('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>');
+        if (mime.includes('zip') || mime.includes('rar') || lowerName.endsWith('.zip') || lowerName.endsWith('.rar') || lowerName.endsWith('.7z')) return wrap('<path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/>');
+        if (mime.includes('word') || lowerName.endsWith('.doc') || lowerName.endsWith('.docx')) return wrap('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="12" y1="17" x2="8" y2="17"/>');
+        if (mime.includes('excel') || lowerName.endsWith('.xls') || lowerName.endsWith('.xlsx')) return wrap('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/>');
+        return wrap('<path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/>');
     }
 
     async function sendAttachment(input) {
@@ -4518,7 +5351,7 @@ CHAT_PAGE = r"""
             [...pinOrder].reverse().forEach(id=>{
                 const info=pinnedMsgs.get(id)||{text:''};
                 const div=document.createElement('div'); div.className='sched-item';
-                div.innerHTML='<div class="sc-text"></div><button class="sc-cancel" title="برداشتن سنجاق">✕</button>';
+                div.innerHTML='<div class="sc-text"></div><button type="button" class="sc-cancel" title="برداشتن سنجاق" aria-label="برداشتن سنجاق">' + ICON_CLOSE_SM + '</button>';
                 const t=div.querySelector('.sc-text');
                 t.textContent=info.text||'پیام'; t.style.cursor='pointer';
                 t.onclick=()=>{ closeModals(); scrollToMsg(id); };
@@ -4554,12 +5387,12 @@ CHAT_PAGE = r"""
 
     // --- فیچر ۵: والپیپر ---
     const WALLPAPERS=[
-        {id:'default', light:'#f5f6f8', dark:'#0d1317'},
-        {id:'mint', light:'linear-gradient(160deg,#e9f6f1,#d4ebe3)', dark:'linear-gradient(160deg,#0e1c1a,#11261f)'},
-        {id:'sky', light:'linear-gradient(160deg,#eef3fb,#dde8f6)', dark:'linear-gradient(160deg,#0d1622,#101d2e)'},
-        {id:'sand', light:'linear-gradient(160deg,#f8f2e9,#efe6d6)', dark:'linear-gradient(160deg,#1a160f,#221c12)'},
-        {id:'rose', light:'linear-gradient(160deg,#fbeef1,#f5dce2)', dark:'linear-gradient(160deg,#221016,#2a131b)'},
-        {id:'violet', light:'linear-gradient(160deg,#f1eefb,#e3dcf6)', dark:'linear-gradient(160deg,#16111f,#1d1430)'}
+        {id:'default', light:'#f5f5f5', dark:'#0a0c10'},
+        {id:'sky', light:'linear-gradient(160deg,#f0f7ff,#e6f4ff)', dark:'linear-gradient(160deg,#0b1320,#0f1c30)'},
+        {id:'mint', light:'linear-gradient(160deg,#eef9f2,#dff3e8)', dark:'linear-gradient(160deg,#0c1814,#10231b)'},
+        {id:'sand', light:'linear-gradient(160deg,#fbf7f0,#f3eadc)', dark:'linear-gradient(160deg,#18140d,#211b11)'},
+        {id:'rose', light:'linear-gradient(160deg,#fff2f4,#fae4e9)', dark:'linear-gradient(160deg,#1f0f14,#29131a)'},
+        {id:'violet', light:'linear-gradient(160deg,#f5f2ff,#ebe5fc)', dark:'linear-gradient(160deg,#14101f,#1c152e)'}
     ];
     function isDark(){ return document.documentElement.getAttribute('data-theme')==='dark'; }
     function applyWallpaper(id, save){
@@ -4616,7 +5449,7 @@ CHAT_PAGE = r"""
                 try{ preview = payloadToPlainText(parseMessagePayload(await dec(it.data))); }catch(e){}
                 const when=new Date(it.deliver_at*1000);
                 const div=document.createElement('div'); div.className='sched-item';
-                div.innerHTML='<div class="sc-text"></div><div class="sc-time"></div><button class="sc-cancel">✕</button>';
+                div.innerHTML='<div class="sc-text"></div><div class="sc-time"></div><button type="button" class="sc-cancel" aria-label="لغو پیام زمان‌بندی‌شده">' + ICON_CLOSE_SM + '</button>';
                 div.querySelector('.sc-text').textContent=preview.slice(0,60)||'(خالی)';
                 div.querySelector('.sc-time').textContent=when.toLocaleString('fa-IR',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
                 div.querySelector('.sc-cancel').onclick=async()=>{ await fetch('/cancel_scheduled',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:it.id})}); refreshScheduledList(); };
@@ -5508,7 +6341,9 @@ CHAT_PAGE = r"""
     function showIncoming(kind){
         callEl('ring-name').textContent = (document.getElementById('room-title')||{}).textContent || 'تماس ورودی';
         callEl('ring-sub').textContent = (kind === 'video') ? 'تماس تصویری ورودی…' : 'تماس صوتی ورودی…';
-        callEl('ring-avatar').textContent = (kind === 'video') ? '🎥' : '📞';
+        const svgPhone = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+        const svgVideo = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
+        callEl('ring-avatar').innerHTML = (kind === 'video') ? svgVideo : svgPhone;
         callEl('call-incoming').classList.add('show');
     }
     function hideIncoming(){ callEl('call-incoming').classList.remove('show'); }
