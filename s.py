@@ -2183,6 +2183,50 @@ CHAT_PAGE = r"""
             z-index: 20;
             transition: background 0.25s, border-color 0.25s;
         }
+        #composer-trailing-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+            max-width: 96px;
+            opacity: 1;
+            transform: scale(1);
+            overflow: hidden;
+            transition: max-width 0.22s var(--ease-ant), opacity 0.16s var(--ease-ant), transform 0.2s var(--ease-ant), margin 0.22s var(--ease-ant);
+        }
+        #input-container.has-text #composer-trailing-actions {
+            max-width: 0;
+            opacity: 0;
+            transform: scale(0.85);
+            pointer-events: none;
+            margin-inline-start: -8px;
+        }
+        @media (max-width: 640px) {
+            #input-container {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            #input-container.has-text #composer-trailing-actions {
+                margin-inline-start: -6px;
+            }
+            #input-container .icon-btn {
+                width: 38px;
+                height: 38px;
+            }
+        }
+        #mic-btn {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        #mic-btn.mode-flip svg {
+            animation: modeFlip 0.22s var(--ease-ant);
+        }
+        @keyframes modeFlip {
+            0% { transform: scale(0.65) rotate(-18deg); opacity: 0.4; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
 
         #composer-wrap {
             flex: 1;
@@ -2294,9 +2338,6 @@ CHAT_PAGE = r"""
         .send-btn:hover { background: var(--accent-hover); color: #ffffff; }
         .send-btn:active { background: var(--accent-strong); }
         .send-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; }
-        #video-note-btn { background: transparent; border: 1px solid transparent; box-shadow: none; }
-        #video-note-btn::after { content: none; }
-        #video-note-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; }
 
         /* Voice Player */
         .voice-player {
@@ -3110,15 +3151,14 @@ CHAT_PAGE = r"""
     <div id="composer-wrap">
         <div id="msgInput" contenteditable="true" dir="auto" data-placeholder="پیام بنویسید..." role="textbox" aria-multiline="true" aria-label="متن پیام"></div>
     </div>
-    <button type="button" class="icon-btn" id="video-note-btn" onpointerdown="event.preventDefault();" onclick="toggleVideoNoteRecording()" title="پیام ویدیویی" aria-label="ضبط پیام ویدیویی">
-        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-    </button>
-    <button type="button" class="icon-btn mic-btn" id="mic-btn" onpointerdown="event.preventDefault();" onclick="toggleRecording()" title="پیام صوتی" aria-label="ضبط پیام صوتی">
-        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-    </button>
-    <button type="button" class="icon-btn" onclick="document.getElementById('fInp').click()" title="ارسال فایل" aria-label="پیوست فایل">
-        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-    </button>
+    <div id="composer-trailing-actions">
+        <button type="button" class="icon-btn mic-btn" id="mic-btn" data-mode="voice" title="پیام صوتی (نگه‌داشتن برای ضبط، کلیک برای تغییر به ویدیو)" aria-label="پیام صوتی یا ویدیویی">
+            <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="attach-btn" onpointerdown="event.preventDefault();" onclick="document.getElementById('fInp').click()" title="ارسال فایل" aria-label="پیوست فایل">
+            <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+    </div>
     <input type="file" id="fInp" hidden onchange="sendAttachment(this)">
 </div>
 <div id="copy-bubble" role="status" aria-live="polite">
@@ -3364,9 +3404,12 @@ CHAT_PAGE = r"""
         updateFavicon();
 
         if (!SHOW_MEDIA_BUTTONS) {
-            document.getElementById('mic-btn').style.display = 'none';
-            document.getElementById('video-note-btn').style.display = 'none';
+            const mb = document.getElementById('mic-btn');
+            if (mb) mb.style.display = 'none';
+        } else {
+            initUnifiedMediaButton();
         }
+        syncComposerHasText();
 
         // جلوگیری از بسته شدن کیبورد در موبایل هنگام کلیک/تاچ روی صفحه
         const msgInput = document.getElementById('msgInput');
@@ -3797,6 +3840,112 @@ CHAT_PAGE = r"""
         if (!composer) return;
         composer.innerHTML = '';
         composer.style.height = '34px';
+        syncComposerHasText();
+    }
+
+    function syncComposerHasText() {
+        const container = document.getElementById('input-container');
+        if (!container) return;
+        const hasText = getComposerPlainText().replace(/\u200B/g, '').trim().length > 0;
+        container.classList.toggle('has-text', hasText);
+    }
+
+    const ICON_MEDIA_VOICE = '<svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+    const ICON_MEDIA_VIDEO = '<svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>';
+    let mediaRecMode = localStorage.getItem('mediaRecMode') === 'video' ? 'video' : 'voice';
+
+    function renderUnifiedMediaButton(animate) {
+        const btn = document.getElementById('mic-btn');
+        if (!btn) return;
+        btn.dataset.mode = mediaRecMode;
+        btn.innerHTML = mediaRecMode === 'video' ? ICON_MEDIA_VIDEO : ICON_MEDIA_VOICE;
+        btn.title = mediaRecMode === 'video'
+            ? 'پیام ویدیویی (نگه‌داشتن برای ضبط، کلیک برای تغییر به ویس)'
+            : 'پیام صوتی (نگه‌داشتن برای ضبط، کلیک برای تغییر به ویدیو)';
+        btn.setAttribute('aria-label', mediaRecMode === 'video' ? 'پیام ویدیویی' : 'پیام صوتی');
+        if (animate) {
+            btn.classList.remove('mode-flip');
+            void btn.offsetWidth;
+            btn.classList.add('mode-flip');
+        }
+    }
+
+    function toggleMediaRecMode() {
+        mediaRecMode = mediaRecMode === 'voice' ? 'video' : 'voice';
+        localStorage.setItem('mediaRecMode', mediaRecMode);
+        renderUnifiedMediaButton(true);
+    }
+
+    function initUnifiedMediaButton() {
+        const btn = document.getElementById('mic-btn');
+        if (!btn) return;
+        renderUnifiedMediaButton(false);
+
+        let holdTimer = null;
+        let pressActive = false;
+        let holdTriggered = false;
+        const HOLD_MS = 280;
+
+        const clearHold = () => {
+            if (holdTimer) {
+                clearTimeout(holdTimer);
+                holdTimer = null;
+            }
+        };
+
+        btn.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        btn.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault();
+            pressActive = true;
+            holdTriggered = false;
+            clearHold();
+            holdTimer = setTimeout(() => {
+                holdTimer = null;
+                if (!pressActive) return;
+                holdTriggered = true;
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(15); } catch (_) {}
+                }
+                if (mediaRecMode === 'video') {
+                    toggleVideoNoteRecording();
+                } else {
+                    toggleRecording();
+                }
+            }, HOLD_MS);
+        });
+
+        const handleRelease = (e) => {
+            clearHold();
+            if (!pressActive) return;
+            pressActive = false;
+            if (!holdTriggered) {
+                const isAudioRec = mediaRecorder && mediaRecorder.state === 'recording';
+                const isVideoRec = videoRecorder && videoRecorder.state === 'recording';
+                if (!isAudioRec && !isVideoRec) {
+                    toggleMediaRecMode();
+                }
+            }
+        };
+
+        btn.addEventListener('pointerup', handleRelease);
+        btn.addEventListener('pointercancel', () => {
+            clearHold();
+            pressActive = false;
+        });
+        btn.addEventListener('pointerleave', () => {
+            if (!holdTriggered) {
+                clearHold();
+                pressActive = false;
+            }
+        });
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleMediaRecMode();
+            }
+        });
     }
 
     function getComposerPlainText() {
@@ -4153,6 +4302,7 @@ CHAT_PAGE = r"""
         const safePayload = payload && payload.kind === 'rich_text' ? payload : payloadFromPlainText('');
         composer.innerHTML = payloadToHtml(safePayload, { forEditor: true }).replace(/^<div>|<\/div>$/g, '');
         autoGrow(composer);
+        syncComposerHasText();
         syncComposerSelectionSoon();
     }
 
@@ -4160,6 +4310,7 @@ CHAT_PAGE = r"""
         const composer = getComposer();
         if (!composer) return;
         autoGrow(composer);
+        syncComposerHasText();
         saveComposerSelection();
         const now = Date.now();
         if (now - lastTypingSent > 800) {
@@ -5436,7 +5587,7 @@ CHAT_PAGE = r"""
         const payload=JSON.stringify({kind:'rich_text', segments:[{text:text}]});
         const enc_data=await enc(payload);
         await fetch('/schedule_message',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:enc_data, deliver_at:da})});
-        composer.innerHTML=''; autoGrow(composer);
+        composer.innerHTML=''; autoGrow(composer); syncComposerHasText();
         refreshScheduledList();
     }
     async function refreshScheduledList(){
