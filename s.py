@@ -457,6 +457,11 @@ def push_signal(room_id, frm, to, data):
     """افزودن یک سیگنال برای نقش مقصد و بیدارکردن long-pollها."""
     with CALL_COND:
         st = _call_state(room_id)
+        # باز کردن مجدد صفحه نباید باعث زنگ خوردن تماس پاسخ‌داده یا تمام‌شده شود.
+        if data.get('t') in ('answer', 'hangup', 'decline', 'busy'):
+            st['items'] = deque(it for it in st['items'] if not (
+                it['data'].get('t') == 'invite' and it['data'].get('id') == data.get('id')
+            ))
         st['seq'] += 1
         st['items'].append({'seq': st['seq'], 'to': to, 'frm': frm,
                             'data': data, 'ts': time.time()})
@@ -472,6 +477,11 @@ def fetch_signals(room_id, role, since_seq, timeout=20):
     with CALL_COND:
         while True:
             st = _call_state(room_id)
+            cutoff = time.time() - SIGNAL_MAX_AGE
+            while st['items'] and st['items'][0]['ts'] < cutoff:
+                st['items'].popleft()
+            if since_seq > st['seq']:  # server restarted
+                since_seq = 0
             out = [it for it in st['items'] if it['to'] == role and it['seq'] > since_seq]
             if out:
                 return st['seq'], out
@@ -4821,6 +4831,7 @@ CHAT_PAGE = r"""
     let localStream = null;
     let callActive = false;        // تماس برقرار/در حال برقراری
     let incomingActive = false;    // در حال زنگ خوردن (ورودی)
+    let callId = null;
     let callRole = null;           // 'caller' | 'callee'
     let callKind = 'audio';        // 'audio' | 'video'
     let incomingKind = 'audio';
@@ -4838,11 +4849,20 @@ CHAT_PAGE = r"""
 
     function callEl(id){ return document.getElementById(id); }
 
+    // مانع انتظار نامحدود درخواست‌های سیگنالینگ بعد از تغییر شبکه می‌شود.
+    async function callRequest(url, options, timeout, controller = new AbortController()){
+        const timer = setTimeout(()=>controller.abort(), timeout);
+        try{
+            const r = await fetch(url, {...options, signal:controller.signal});
+            if(!r.ok) throw new Error('Call HTTP ' + r.status);
+            return await r.json();
+        }finally{ clearTimeout(timer); }
+    }
+
     // --- دریافت پیکربندی STUN/TURN؛ اگر سرور آماده نبود، دوباره تلاش می‌کند ---
     async function loadIceServers(isRetry){
         try{
-            const r = await fetch('/ice_servers', {cache:'no-store'});
-            const d = await r.json();
+            const d = await callRequest('/ice_servers', {cache:'no-store'}, 5000);
             iceConfig = d || {enabled:false, iceServers:[]};
         }catch(e){ iceConfig = {enabled:false, iceServers:[]}; }
         const show = iceConfig.enabled ? '' : 'none';
@@ -4855,30 +4875,35 @@ CHAT_PAGE = r"""
     }
 
     function rtcConfig(){
-        return { iceServers: iceConfig.iceServers || [], iceCandidatePoolSize: 4, bundlePolicy:'max-bundle' };
+        return { iceServers: iceConfig.iceServers || [], iceCandidatePoolSize: 1, bundlePolicy:'max-bundle' };
     }
 
     // --- ارسال سیگنال به طرف مقابل ---
     async function signalSend(obj){
         try{
-            await fetch('/call_signal', {method:'POST', headers:{'Content-Type':'application/json'},
-                body: JSON.stringify({signal: obj})});
+            const response = await callRequest('/call_signal', {method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({signal: {id:callId, ...obj}})}, 5000);
+            return response.ok;
         }catch(e){ console.error('signal send error', e); }
     }
 
     // --- حلقهٔ همیشه‌فعال long-poll برای دریافت سیگنال‌ها (حتی خارج از تماس، برای تماس ورودی) ---
+    let activePoll = null;
     async function callPollLoop(){
         for(;;){
             try{
-                const r = await fetch('/call_poll?since=' + callPollSeq, {cache:'no-store'});
-                if(r.status === 401){ await new Promise(s=>setTimeout(s,3000)); continue; }
-                const d = await r.json();
+                activePoll = new AbortController();
+                const d = await callRequest('/call_poll?since=' + callPollSeq, {cache:'no-store'}, 24000, activePoll);
+                activePoll = null;
                 if(typeof d.seq === 'number') callPollSeq = d.seq;
                 if(d.signals && d.signals.length){
-                    for(const s of d.signals){ handleSignal(s.from, s.data); }
+                    for(const s of d.signals){
+                        try{ await handleSignal(s.from, s.data); }
+                        catch(e){ console.warn('Call signal failed', e); }
+                    }
                 }
             }catch(e){
-                await new Promise(s=>setTimeout(s, 2000));
+                await new Promise(s=>setTimeout(s, callActive ? 500 : 2000));
             }
         }
     }
@@ -4905,27 +4930,164 @@ CHAT_PAGE = r"""
         return sdp;
     }
 
-    // --- تنظیم بیت‌ریت/فریم‌ریت ویدیو روی sender برای کیفیت بالا و بدون لگ ---
-    async function tuneVideoSender(){
-        if(!pc) return;
-        for(const sender of pc.getSenders()){
-            if(sender.track && sender.track.kind === 'video'){
+    // سقف‌ها هستند؛ کنترل ازدحام خود WebRTC همچنان می‌تواند کمتر بفرستد.
+    const videoLevels = [
+        {height:180, fps:12, bitrate:150000},
+        {height:270, fps:20, bitrate:350000},
+        {height:360, fps:24, bitrate:650000},
+        {height:540, fps:30, bitrate:1250000},
+        {height:720, fps:30, bitrate:2400000}
+    ];
+    let qualityState = null;
+
+    async function tuneSenders(peer, level, includeAudio){
+        for(const sender of peer.getSenders()){
+            if(peer !== pc || !sender.track) continue;
+            const audio = sender.track.kind === 'audio';
+            if(audio && !includeAudio) continue;
+            const profile = videoLevels[level];
+            // بعضی مرورگرها فقط سقف بیت‌ریت را قبول می‌کنند.
+            for(const full of [true, false]){
                 try{
                     const p = sender.getParameters();
-                    if(!p.encodings || !p.encodings.length) p.encodings = [{}];
-                    p.encodings[0].maxBitrate = 2000000;     // ۲ مگابیت برای ۷۲۰p
-                    p.encodings[0].maxFramerate = 30;
-                    p.degradationPreference = 'balanced';
+                    if(!p.encodings || !p.encodings.length) break;
+                    const enc = p.encodings[0];
+                    enc.maxBitrate = audio ? 64000 : profile.bitrate;
+                    if(full && audio) enc.priority = 'high';
+                    if(full && !audio){
+                        const {width, height} = sender.track.getSettings();
+                        const shortSide = Math.min(width, height) || 720;
+                        enc.scaleResolutionDownBy = Math.max(1, shortSide / profile.height);
+                        enc.maxFramerate = profile.fps;
+                        p.degradationPreference = 'maintain-framerate';
+                    }
                     await sender.setParameters(p);
-                }catch(e){}
+                    break;
+                }catch(e){
+                    if(peer !== pc) return;
+                    if(!full) console.warn('Using browser media defaults', e);
+                }
             }
         }
     }
 
+    function readQuality(stats, previous){
+        let pair, fallback, loss = 0, queue = 0, incomingDelay = null, cpu = false, remoteRtt = 0;
+        stats.forEach(r=>{
+            const old = previous && previous.get(r.id);
+            if(r.type === 'transport' && r.selectedCandidatePairId) pair = stats.get(r.selectedCandidatePairId);
+            if(r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') fallback = r;
+            if(r.type === 'remote-inbound-rtp'){
+                remoteRtt = Math.max(remoteRtt, r.roundTripTime || 0);
+                if(!old || r.reportsReceived == null || r.reportsReceived > old.reportsReceived)
+                    loss = Math.max(loss, r.fractionLost || 0);
+            }
+            if(r.type === 'outbound-rtp'){
+                if(r.qualityLimitationReason === 'cpu') cpu = true;
+                if(old && r.packetsSent > old.packetsSent){
+                    const delay = (r.totalPacketSendDelay - old.totalPacketSendDelay) / (r.packetsSent - old.packetsSent);
+                    if(Number.isFinite(delay)) queue = Math.max(queue, delay);
+                }
+            }
+            if(r.type === 'inbound-rtp' && old && r.jitterBufferEmittedCount > old.jitterBufferEmittedCount){
+                const delay = (r.jitterBufferDelay - old.jitterBufferDelay) /
+                    (r.jitterBufferEmittedCount - old.jitterBufferEmittedCount);
+                if(Number.isFinite(delay) && delay >= 0) incomingDelay = Math.max(incomingDelay ?? 0, delay);
+            }
+        });
+        pair = pair || fallback || {};
+        return {rtt:pair.currentRoundTripTime ?? remoteRtt, bandwidth:pair.availableOutgoingBitrate,
+            loss, queue, cpu, incomingDelay};
+    }
+
+    // Measure time spent on this receiver, independent of clock skew between devices.
+    // The video measurement includes decoding/rendering, so don't add it to jitter delay.
+    function watchPlayout(video, state){
+        if(!video?.requestVideoFrameCallback || state.frameCallback != null) return;
+        function sample(now, frame){
+            if(state !== qualityState) return;
+            const delay = (frame.expectedDisplayTime - frame.receiveTime) / 1000;
+            if(Number.isFinite(delay) && delay >= 0){
+                state.frameDelay = delay;
+                state.frameAt = now;
+            }
+            state.frameCallback = video.requestVideoFrameCallback(sample);
+        }
+        state.frameCallback = video.requestVideoFrameCallback(sample);
+    }
+
+    // A native playout hint, not a playback speed. Keep synchronized tracks together.
+    function setBufferTarget(peer, ms){
+        for(const receiver of peer.getReceivers()){
+            try{
+                if('jitterBufferTarget' in receiver) receiver.jitterBufferTarget = ms;
+                else if('playoutDelayHint' in receiver)
+                    receiver.playoutDelayHint = ms === null ? null : ms / 1000;
+            }catch(e){ /* Keep automatic buffering on browsers without a writable hint. */ }
+        }
+    }
+
+    function updatePlayout(peer, state, delay, now){
+        if(now - state.frameAt < 1000) delay = Math.max(delay ?? 0, state.frameDelay);
+        // No emitted samples during a stall is not evidence that the queue drained.
+        if(delay == null) return;
+        const tier = delay >= 2 ? 4 : delay >= 1 ? 3 : delay >= .5 ? 2 : delay >= .2 ? 1 : 0;
+        if(tier === 0 && !state.catchup) return;
+        if(tier < state.catchup){
+            // Avoid oscillating near the exit threshold.
+            if(!tier && delay > .14){ state.drained = 0; return; }
+            if(++state.drained < 2) return;
+        }
+        state.drained = 0;
+        if(tier !== state.catchup){
+            state.catchup = tier;
+            setBufferTarget(peer, [null, 20, 10, 0, 0][tier]);
+        }
+        // Only the opposite sender can reduce traffic feeding our receive queue.
+        // Expiring feedback also works when buffer controls are unavailable.
+        if(callKind === 'video' && tier >= 2 &&
+                (tier > state.reportedTier || now >= state.nextReport)){
+            signalSend({t:'playout', tier});
+            state.reportedTier = tier;
+            state.nextReport = now + 3000;
+        }
+        if(!tier) state.reportedTier = 0;
+    }
+
+    function chooseVideoLevel(state, m, now){
+        if(now < state.peerLimitUntil){
+            state.healthy = 0;
+            if(state.level > state.peerLimit) return state.peerLimit;
+        }
+        // برای صدا و سربار شبکه جا بگذار.
+        const budget = Math.max(0, m.bandwidth * 0.85 - 80000);
+        const severe = m.loss >= .08 || m.queue >= .12 || m.rtt >= .5;
+        const pressure = m.loss >= .03 || m.queue >= .05 || m.rtt >= .3 || m.cpu;
+        const limited = budget < videoLevels[state.level].bitrate * .75;
+        state.strikes = pressure || limited ? state.strikes + 1 : 0;
+        state.healthy = !severe && !pressure && !limited && !(now < state.peerLimitUntil) ? state.healthy + 1 : 0;
+        if(severe || state.strikes >= 2){
+            state.strikes = 0;
+            let next = Math.max(0, state.level - (severe ? 2 : 1));
+            while(next > 0 && videoLevels[next].bitrate > budget) next--;
+            return next;
+        }
+        // افزایش مرحله‌ای؛ تخمین پهنای باند گاهی نزدیک سقف فعلی می‌ماند.
+        if(state.healthy >= 6 && state.level < videoLevels.length - 1){
+            if(budget >= videoLevels[state.level+1].bitrate || state.healthy >= 15 || !Number.isFinite(budget)){
+                state.healthy = 0;
+                return state.level + 1;
+            }
+        }
+        return state.level;
+    }
+
     function createPC(){
-        pc = new RTCPeerConnection(rtcConfig());
+        const peer = pc = new RTCPeerConnection(rtcConfig());
+        qualityState = {level:videoLevels.length - 1, healthy:0, strikes:0, previous:null, busy:false,
+            catchup:0, drained:0, reportedTier:0, nextReport:0, peerLimitUntil:0};
         pc.onicecandidate = function(e){
-            if(e.candidate) signalSend({t:'cand', c:e.candidate});
+            if(peer === pc && e.candidate) signalSend({t:'cand', c:e.candidate});
         };
         pc.ontrack = function(e){
             const stream = (e.streams && e.streams[0]) ? e.streams[0] : null;
@@ -4935,188 +5097,224 @@ CHAT_PAGE = r"""
             const a = callEl('call-remote-audio');
             if(v && v.srcObject !== stream){ v.srcObject = stream; v.muted = true; }
             if(a && a.srcObject !== stream){ a.srcObject = stream; }
+            if(e.track.kind === 'video') watchPlayout(v, qualityState);
         };
-        pc.onconnectionstatechange = function(){
-            if(!pc) return;
-            const st = pc.connectionState;
-            if(st === 'connected'){
-                cancelAutoEnd();
-                onCallConnected();
-            }else if(st === 'failed'){
-                setCallStatus('اتصال قطع شد، تلاش مجدد…');
-                tryIceRestart();
-                scheduleAutoEnd();
-            }else if(st === 'disconnected'){
-                setCallStatus('اتصال ضعیف…');
-                scheduleAutoEnd();
-            }else if(st === 'closed'){
-                endCall();
-            }
-        };
-        pc.oniceconnectionstatechange = function(){
-            if(!pc) return;
-            const s = pc.iceConnectionState;
-            if(s === 'connected' || s === 'completed'){ cancelAutoEnd(); }
-            else if(s === 'failed' || s === 'disconnected'){ scheduleAutoEnd(); }
-        };
+        peer.onconnectionstatechange = peer.oniceconnectionstatechange = ()=>connectionChanged(peer);
+        return peer;
     }
 
-    // ایمنی (فقط backstop): اگر سیگنالِ قطع گم شد و اتصال هم مدتی طولانی قطع ماند، تماس را ببند.
-    // پنجره را بلند می‌گیریم (۲۵ ثانیه) چون روی شبکه‌های ضعیف موبایل، حالت disconnected
-    // اغلب گذراست و خودش ترمیم می‌شود؛ نباید تماسِ در حالِ بازیابی را زودهنگام قطع کنیم.
-    // (قطعِ عمدی توسط کاربر فوراً با سیگنال hangup / sendBeacon مدیریت می‌شود، نه این تایمر.)
-    function scheduleAutoEnd(){
-        if(disconnectTimer || !callActive) return;
-        disconnectTimer = setTimeout(function(){
-            disconnectTimer = null;
-            if(!pc || !callActive) return;
-            const bad = ['failed','disconnected','closed'];
-            if(bad.indexOf(pc.connectionState) !== -1 || bad.indexOf(pc.iceConnectionState) !== -1){
-                endCall();
+    // افت گذرا را تحمل کن؛ در قطع طولانی فقط تماس‌گیرنده مذاکره را آغاز کند.
+    let recoveryTimer = null, restarting = false;
+    function connectionChanged(peer){
+        if(peer !== pc) return;
+        const states = [peer.connectionState, peer.iceConnectionState];
+        if(states.includes('closed')){ endCall(); return; }
+        if(states.includes('failed') || states.includes('disconnected')){
+            setCallStatus('در حال بازیابی اتصال…');
+            if(!disconnectTimer){
+                // ممکن است long-poll روی شبکهٔ قبلی تا پایان مهلت معطل بماند.
+                activePoll?.abort();
+                disconnectTimer = setTimeout(()=>{
+                    if(peer === pc) hangupCall();
+                }, 25000);
             }
-        }, 25000);
+            if(!recoveryTimer) recoveryTimer = setTimeout(recoverConnection, states.includes('failed') ? 0 : 1500);
+        }else if(peer.connectionState === 'connected'){
+            cancelAutoEnd();
+            onCallConnected();
+        }
     }
-    function cancelAutoEnd(){ if(disconnectTimer){ clearTimeout(disconnectTimer); disconnectTimer = null; } }
+
+    function cancelAutoEnd(){
+        clearTimeout(disconnectTimer);
+        clearTimeout(recoveryTimer);
+        disconnectTimer = recoveryTimer = null;
+    }
+
+    function recoverConnection(){
+        if(!pc || !disconnectTimer) return;
+        recoveryTimer = setTimeout(recoverConnection, 5000);
+        if(callRole === 'caller') tryIceRestart();
+        else signalSend({t:'restart'});
+    }
 
     async function tryIceRestart(){
-        // فقط تماس‌گیرنده offer جدید با restartIce می‌سازد تا از حلقه جلوگیری شود
-        if(callRole !== 'caller' || !pc) return;
+        const peer = pc;
+        if(callRole !== 'caller' || !peer || restarting) return;
+        if(peer.signalingState === 'have-local-offer'){
+            // پاسخ قبلی شاید در مسیر گم شده باشد.
+            signalSend({t:'offer', sdp:peer.localDescription.sdp, kind:callKind});
+            return;
+        }
+        if(peer.signalingState !== 'stable') return;
+        restarting = true;
         try{
-            const offer = await pc.createOffer({iceRestart:true});
+            const offer = await peer.createOffer({iceRestart:true});
             offer.sdp = tuneSdp(offer.sdp);
-            await pc.setLocalDescription(offer);
-            signalSend({t:'offer', sdp: pc.localDescription.sdp, kind: callKind});
-        }catch(e){}
+            await peer.setLocalDescription(offer);
+            if(peer === pc) signalSend({t:'offer', sdp:peer.localDescription.sdp, kind:callKind});
+        }catch(e){
+            if(peer === pc) console.warn('ICE restart failed', e);
+        }finally{ if(peer === pc) restarting = false; }
     }
 
-    async function getLocalMedia(kind){
+    async function getLocalMedia(kind, peer){
         const constraints = {
-            audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true },
+            audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true, channelCount:{ideal:1} },
             video: (kind === 'video') ? {
                 width:{ideal:1280}, height:{ideal:720},
                 frameRate:{ideal:30, max:30}, facingMode:'user'
             } : false
         };
-        localStream = await navigator.mediaDevices.getUserMedia(constraints);
-        for(const track of localStream.getTracks()){ pc.addTrack(track, localStream); }
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if(peer !== pc){
+            stream.getTracks().forEach(t=>t.stop());
+            return false;
+        }
+        localStream = stream;
+        for(const track of stream.getTracks()) peer.addTrack(track, stream);
+        await tuneSenders(peer, qualityState.level, true);
+        if(peer !== pc) return false;
         if(kind === 'video'){
             const lv = callEl('call-local-video');
             lv.srcObject = localStream;
         }
         micOn = true; camOn = (kind === 'video');
         updateCallButtons();
+        return true;
     }
 
     // ---------------------- شروع تماس (تماس‌گیرنده) ----------------------
     async function startCall(kind){
         if(callActive || incomingActive) return;
-        await loadIceServers();   // اعتبارنامهٔ تازهٔ TURN
+        await loadIceServers();
+        if(callActive || incomingActive) return;
         if(!iceConfig.enabled){ alert('تماس در حال حاضر در دسترس نیست.'); return; }
         callKind = kind; callRole = 'caller'; callActive = true;
+        callId = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
         pendingOffer = null; remoteCandQueue = [];
+        let peer;
         try{
-            createPC();
-            await getLocalMedia(kind);
-            await tuneVideoSender();
+            peer = createPC();
+            if(!await getLocalMedia(kind, peer)) return;
             showCallScreen(kind);
             setCallStatus('در حال زنگ خوردن…');
-            signalSend({t:'invite', kind:kind});
-            const offer = await pc.createOffer();
+            const offer = await peer.createOffer();
+            if(peer !== pc) return;
+            // پیش از ارسال candidate، دعوت باید در صندوق مقصد ثبت شده باشد.
+            if(!await signalSend({t:'invite', kind})) throw new Error('invite');
+            if(peer !== pc) return;
             offer.sdp = tuneSdp(offer.sdp);
-            await pc.setLocalDescription(offer);
-            signalSend({t:'offer', sdp: pc.localDescription.sdp, kind:kind});
+            await peer.setLocalDescription(offer);
+            if(peer !== pc) return;
             startRingback();
+            if(!await signalSend({t:'offer', sdp:peer.localDescription.sdp, kind})) throw new Error('offer');
         }catch(e){
+            if(peer && peer !== pc) return;
             console.error('startCall error', e);
-            alert('دسترسی به دوربین/میکروفون ممکن نشد.');
-            endCall();
+            hangupCall();
+            alert('برقراری تماس ممکن نشد. اتصال و دسترسی میکروفون و دوربین را بررسی کنید.');
         }
     }
 
-    // ---------------------- مدیریت سیگنال‌های دریافتی ----------------------
+    async function answerOffer(peer, sdp){
+        await peer.setRemoteDescription({type:'offer', sdp});
+        if(peer !== pc) return;
+        await flushCands(peer);
+        const ans = await peer.createAnswer();
+        ans.sdp = tuneSdp(ans.sdp);
+        await peer.setLocalDescription(ans);
+        if(peer === pc && !await signalSend({t:'answer', sdp:peer.localDescription.sdp}))
+            throw new Error('answer');
+    }
+
     async function handleSignal(from, d){
         if(!d || !d.t) return;
         if(d.t === 'invite'){
-            if(callActive || incomingActive){ signalSend({t:'busy'}); return; }
+            if(callActive || incomingActive){
+                if(!d.id || d.id !== callId) signalSend({t:'busy', id:d.id});
+                return;
+            }
+            callId = d.id || null;
             incomingActive = true; incomingKind = d.kind || 'audio';
             showIncoming(incomingKind);
             startRingtone();
             return;
         }
+        if((d.id && d.id !== callId) || (!incomingActive && !callActive)) return;
+        const peer = pc;
         if(d.t === 'offer'){
-            if(callActive && pc){
-                // مذاکرهٔ مجدد یا restartIce
-                try{
-                    await pc.setRemoteDescription({type:'offer', sdp:d.sdp});
-                    await flushCands();
-                    const ans = await pc.createAnswer();
-                    ans.sdp = tuneSdp(ans.sdp);
-                    await pc.setLocalDescription(ans);
-                    signalSend({t:'answer', sdp: pc.localDescription.sdp});
-                }catch(e){ console.error(e); }
-            }else{
-                pendingOffer = d.sdp;   // تا زمان پاسخ نگه دار
+            if(incomingActive || (callRole === 'callee' && !peer?.localDescription)){
+                pendingOffer = d.sdp;
+            }else if(callRole === 'callee'){
+                await answerOffer(peer, d.sdp);
             }
             return;
         }
-        if(d.t === 'answer'){
-            if(pc){
-                try{ await pc.setRemoteDescription({type:'answer', sdp:d.sdp}); await flushCands(); }
-                catch(e){ console.error(e); }
-            }
+        if(d.t === 'answer' && callRole === 'caller' && peer?.signalingState === 'have-local-offer'){
+            await peer.setRemoteDescription({type:'answer', sdp:d.sdp});
+            if(peer === pc) await flushCands(peer);
             return;
         }
-        if(d.t === 'cand'){
-            await addRemoteCandidate(d.c);
+        if(d.t === 'restart'){ await tryIceRestart(); return; }
+        if(d.t === 'playout' && qualityState && callKind === 'video' && [2,3,4].includes(d.tier)){
+            qualityState.peerLimit = 4 - d.tier;
+            qualityState.peerLimitUntil = performance.now() + 6000;
             return;
         }
+        if(d.t === 'cand'){ await addRemoteCandidate(d.c); return; }
         if(d.t === 'react'){ showFloatingEmoji(d.e); return; }
-        if(d.t === 'busy'){ setCallStatus('مخاطب مشغول است'); setTimeout(()=>endCall(), 1500); return; }
-        if(d.t === 'decline'){ setCallStatus('تماس رد شد'); setTimeout(()=>endCall(), 1200); return; }
-        if(d.t === 'hangup'){ endCall(); return; }
+        if((d.t === 'busy' || d.t === 'decline') && callRole === 'caller' && !callStartTs){
+            setCallStatus(d.t === 'busy' ? 'مخاطب مشغول است' : 'تماس رد شد');
+            setTimeout(()=>{ if(peer && peer === pc) endCall(); }, 1200);
+        }
+        if(d.t === 'hangup') endCall();
     }
 
     async function addRemoteCandidate(c){
         if(!c) return;
-        if(pc && pc.remoteDescription && pc.remoteDescription.type){
-            try{ await pc.addIceCandidate(c); }catch(e){}
-        }else{
-            remoteCandQueue.push(c);
+        // در ICE restart ممکن است candidate نسل جدید پیش از SDP برسد.
+        if(!pc?.remoteDescription || (c.usernameFragment &&
+                !pc.remoteDescription.sdp.includes('a=ice-ufrag:' + c.usernameFragment))){
+            if(remoteCandQueue.length < 128) remoteCandQueue.push(c);
+            return;
         }
-    }
-    async function flushCands(){
-        const q = remoteCandQueue; remoteCandQueue = [];
-        for(const c of q){ try{ await pc.addIceCandidate(c); }catch(e){} }
+        try{ await pc.addIceCandidate(c); }catch(e){ console.warn('ICE candidate rejected', e); }
     }
 
-    // ---------------------- پاسخ به تماس (گیرنده) ----------------------
+    async function flushCands(peer){
+        const q = remoteCandQueue; remoteCandQueue = [];
+        for(const c of q){
+            if(peer !== pc) return;
+            try{ await peer.addIceCandidate(c); }catch(e){ console.warn('Stale ICE candidate', e); }
+        }
+    }
+
     async function acceptIncoming(){
         if(!incomingActive) return;
         incomingActive = false; stopRingtone(); hideIncoming();
-        await loadIceServers();
-        if(!iceConfig.enabled){ endCall(); return; }
         callKind = incomingKind; callRole = 'callee'; callActive = true;
-        remoteCandQueue = [];
+        const id = callId;
+        await loadIceServers();
+        if(!callActive || callId !== id) return;
+        if(!iceConfig.enabled){ hangupCall(); return; }
+        let peer;
         try{
-            createPC();
-            await getLocalMedia(callKind);
-            await tuneVideoSender();
+            peer = createPC();
+            if(!await getLocalMedia(callKind, peer)) return;
             showCallScreen(callKind);
             setCallStatus('در حال اتصال…');
-            // منتظر رسیدن offer (ممکن است کمی دیرتر از invite برسد)
-            for(let i=0; i<50 && !pendingOffer; i++){ await new Promise(s=>setTimeout(s,100)); }
-            if(!pendingOffer){ endCall(); return; }
-            await pc.setRemoteDescription({type:'offer', sdp:pendingOffer});
+            for(let i=0; i<100 && !pendingOffer && peer === pc; i++) await new Promise(s=>setTimeout(s,50));
+            if(peer !== pc) return;
+            if(!pendingOffer){ hangupCall(); return; }
+            const sdp = pendingOffer;
             pendingOffer = null;
-            await flushCands();
-            const ans = await pc.createAnswer();
-            ans.sdp = tuneSdp(ans.sdp);
-            await pc.setLocalDescription(ans);
-            signalSend({t:'answer', sdp: pc.localDescription.sdp});
+            await answerOffer(peer, sdp);
         }catch(e){
+            if(peer && peer !== pc) return;
             console.error('accept error', e);
-            alert('دسترسی به دوربین/میکروفون ممکن نشد.');
-            endCall();
+            hangupCall();
+            alert('پاسخ به تماس ممکن نشد. اتصال و دسترسی میکروفون و دوربین را بررسی کنید.');
         }
     }
 
@@ -5124,6 +5322,7 @@ CHAT_PAGE = r"""
         if(!incomingActive) return;
         incomingActive = false; stopRingtone(); hideIncoming();
         signalSend({t:'decline'});
+        endCall();
     }
 
     function hangupCall(){
@@ -5139,12 +5338,12 @@ CHAT_PAGE = r"""
             callTimerInt = setInterval(updateCallTimer, 1000);
             updateCallTimer();
             if(qualityInt) clearInterval(qualityInt);
-            qualityInt = setInterval(monitorQuality, 2000);
+            qualityInt = setInterval(monitorQuality, 1000);
         }
     }
 
     function updateCallTimer(){
-        if(!callStartTs) return;
+        if(!callStartTs || disconnectTimer) return;
         const s = Math.floor((Date.now() - callStartTs)/1000);
         const mm = String(Math.floor(s/60)).padStart(2,'0');
         const ss = String(s%60).padStart(2,'0');
@@ -5152,19 +5351,28 @@ CHAT_PAGE = r"""
     }
 
     async function monitorQuality(){
-        if(!pc) return;
+        const peer = pc, state = qualityState;
+        if(!peer || !state || state.busy || peer.connectionState !== 'connected') return;
+        state.busy = true;
         try{
-            const stats = await pc.getStats();
-            let rtt = 0, fl = 0, hasFl = false;
-            stats.forEach(function(r){
-                if(r.type === 'candidate-pair' && r.state === 'succeeded' && r.currentRoundTripTime != null) rtt = r.currentRoundTripTime;
-                if(r.type === 'remote-inbound-rtp' && r.fractionLost != null){ fl = r.fractionLost; hasFl = true; }
-            });
-            let q = 'good';
-            if((hasFl && fl > 0.08) || rtt > 0.4) q = 'bad';
-            else if((hasFl && fl > 0.03) || rtt > 0.2) q = 'medium';
-            setQuality(q);
-        }catch(e){}
+            const stats = await peer.getStats();
+            if(peer !== pc) return;
+            const m = readQuality(stats, state.previous);
+            state.previous = stats;
+            const now = performance.now();
+            updatePlayout(peer, state, m.incomingDelay, now);
+            const bad = m.loss >= .08 || m.rtt >= .4 || m.queue >= .12 || m.incomingDelay >= .25;
+            const fair = m.loss >= .03 || m.rtt >= .2 || m.queue >= .05 || m.incomingDelay >= .12 || m.cpu;
+            setQuality(bad || state.catchup >= 2 ? 'bad' : fair || state.catchup ? 'medium' : 'good');
+            if(callKind !== 'video' || !camOn || peer.signalingState !== 'stable') return;
+            const next = chooseVideoLevel(state, m, now);
+            if(next !== state.level){
+                state.level = next;
+                await tuneSenders(peer, next, false);
+            }
+        }catch(e){
+            if(peer === pc) console.warn('Call stats unavailable', e);
+        }finally{ state.busy = false; }
     }
 
     function setQuality(q){
@@ -5307,6 +5515,9 @@ CHAT_PAGE = r"""
 
     function endCall(){
         cancelAutoEnd();
+        if(qualityState?.frameCallback != null)
+            callEl('call-remote-video')?.cancelVideoFrameCallback?.(qualityState.frameCallback);
+        callId = qualityState = null; restarting = false;
         try{ if(pc){ pc.onicecandidate=null; pc.ontrack=null; pc.onconnectionstatechange=null; pc.oniceconnectionstatechange=null; pc.close(); } }catch(e){}
         pc = null;
         if(localStream){ localStream.getTracks().forEach(t=>{ try{t.stop();}catch(e){} }); localStream = null; }
@@ -5362,7 +5573,7 @@ CHAT_PAGE = r"""
     function beaconHangup(){
         if(!callActive && !incomingActive) return;
         try{
-            const payload = JSON.stringify({signal:{t:'hangup'}});
+            const payload = JSON.stringify({signal:{t:'hangup', id:callId}});
             if(navigator.sendBeacon){
                 navigator.sendBeacon('/call_signal', new Blob([payload], {type:'application/json'}));
             }else{
@@ -5731,6 +5942,11 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
                     self.end_headers()
                     return
 
+            if parsed_url.path == '/call_signal':
+                self.handle_call_signal(body)
+                self.send_json_response({"ok": True})
+                return
+
             self.send_response(200)
             self.end_headers()
 
@@ -5752,8 +5968,6 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
                 self.handle_schedule_message(body)
             elif parsed_url.path == '/cancel_scheduled':
                 self.handle_cancel_scheduled(body)
-            elif parsed_url.path == '/call_signal':
-                self.handle_call_signal(body)
 
         except Exception as e:
             logger.error(f"خطا در POST {self.path}: {e}")
@@ -6123,7 +6337,7 @@ class ChatHandler(http.server.BaseHTTPRequestHandler):
         role = body['sender_id']
         other = 'guest' if role == 'admin' else 'admin'
         data = body.get('signal')
-        if data is not None:
+        if isinstance(data, dict):
             push_signal(room_id, role, other, data)
 
 
